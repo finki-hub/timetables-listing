@@ -222,6 +222,51 @@ const buildDayLaneLayouts = (
   });
 };
 
+// Where the current time falls, in period rows: a whole number is the top of
+// that row (breaks snap to the next period), a fraction is partway through it.
+const nowRowPosition = (periods: Period[], nowMinutes: null | number) => {
+  if (nowMinutes === null) {
+    return null;
+  }
+
+  for (const [index, period] of periods.entries()) {
+    const start = toMinutes(period.startTime);
+
+    if (nowMinutes < start) {
+      return index === 0 ? null : index;
+    }
+
+    const end = toMinutes(period.endTime);
+    if (nowMinutes < end) {
+      return index + (nowMinutes - start) / (end - start);
+    }
+  }
+
+  return null;
+};
+
+const NowLine = ({
+  position,
+  rowCount,
+}: {
+  position: number;
+  rowCount: number;
+}) => {
+  const rowHeight = `((100% - ${String(rowCount - 1)} * ${String(CARD_GAP_REM)}rem) / ${String(rowCount)})`;
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 z-30 h-0.5 -translate-y-1/2 bg-destructive print:hidden"
+      style={{
+        top: `calc((${rowHeight} + ${String(CARD_GAP_REM)}rem) * ${String(Math.floor(position))} + ${rowHeight} * ${String(position % 1)})`,
+      }}
+    >
+      <span className="absolute -left-1 top-1/2 size-2 -translate-y-1/2 rounded-full bg-destructive" />
+    </div>
+  );
+};
+
 const GridSkeleton = () => (
   <div className="grid gap-4">
     <div className="hidden rounded-xl border bg-card p-3 shadow-sm lg:block">
@@ -423,6 +468,7 @@ const TimetableGrid = ({
   const dayLaneLayouts = buildDayLaneLayouts(cards, visiblePeriods);
   const periodPositionByNumber = periodPositions(visiblePeriods);
   const gridTemplateRows = `auto repeat(${String(visiblePeriods.length)}, minmax(8rem, auto))`;
+  const nowPosition = nowRowPosition(visiblePeriods, nowMinutes);
   const activeDesktopCard = activeDesktopCardId
     ? (cards.find((card) => card.id === activeDesktopCardId) ?? null)
     : null;
@@ -502,6 +548,12 @@ const TimetableGrid = ({
                 gridRow: `2 / span ${String(visiblePeriods.length)}`,
               }}
             >
+              {nowPosition !== null && layout.dayIndex === todayIndex ? (
+                <NowLine
+                  position={nowPosition}
+                  rowCount={visiblePeriods.length}
+                />
+              ) : null}
               {layout.positionedCards.map(({ card, lane, laneCount }) => {
                 const isActive = activeDesktopCardId === card.id;
                 const isDimmed =

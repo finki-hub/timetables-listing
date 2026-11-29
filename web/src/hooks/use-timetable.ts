@@ -223,11 +223,9 @@ const useTimetable = ({
     entities.find((entity) => entity.id === entityId) ?? null;
   const preferredEntity =
     entities.find((entity) => entity.name === preferredEntityName) ?? null;
-  const fallbackEntity =
-    normalizedQuery.length > 0
-      ? (filteredEntities.at(0) ?? null)
-      : (preferredEntity ?? entities.at(0) ?? null);
-  const selectedEntity = explicitEntity ?? fallbackEntity;
+  // Never pick an entity the user did not choose: an arbitrary first entry,
+  // or the top search match changing on every keystroke, reads as a choice.
+  const selectedEntity = explicitEntity ?? preferredEntity;
   const visibleCards = useMemo(
     () =>
       timetable === null || selectedEntity === null

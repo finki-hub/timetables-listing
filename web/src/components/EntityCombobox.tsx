@@ -42,6 +42,31 @@ const EntityCombobox = ({
     }
   }, [activeIndex, isOpen]);
 
+  useEffect(() => {
+    const focusOnSlash = (event: globalThis.KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+
+      if (
+        event.key !== '/' ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        target?.closest('input, textarea, select, [contenteditable="true"]')
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      inputRef.current?.focus();
+    };
+
+    addEventListener('keydown', focusOnSlash);
+
+    return () => {
+      removeEventListener('keydown', focusOnSlash);
+    };
+  }, []);
+
   const choose = (entityId: string) => {
     onSelect(entityId);
     setIsOpen(false);
@@ -81,6 +106,7 @@ const EntityCombobox = ({
         aria-autocomplete="list"
         aria-controls={listId}
         aria-expanded={isOpen}
+        aria-keyshortcuts="/"
         aria-label={label}
         autoComplete="off"
         className="pl-9"

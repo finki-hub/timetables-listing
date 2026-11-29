@@ -28,7 +28,6 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --font-sans: 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
   --container-2xl: 1280px;
 }
 
@@ -62,7 +61,7 @@
     --muted-foreground: 0 0% 40%;
     --accent: 142 72% 29%;
     --accent-foreground: 0 0% 98%;
-    --destructive: 0 84% 60%;
+    --destructive: 0 72% 45%;
     --destructive-foreground: 0 0% 98%;
     --border: 0 0% 88%;
     --input: 0 0% 88%;
@@ -139,11 +138,6 @@
   h5,
   h6 {
     @apply font-semibold tracking-tight;
-  }
-
-  code,
-  pre {
-    font-family: 'JetBrains Mono', monospace;
   }
 
   button,

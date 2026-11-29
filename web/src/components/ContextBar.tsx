@@ -6,7 +6,7 @@ import {
   PrinterIcon,
   Trash2Icon,
 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { captureEvent } from '@/lib/analytics';
@@ -16,7 +16,7 @@ import type { TimetableCard } from '../../../api/src/types';
 
 type ContextBarProps = {
   cards: TimetableCard[];
-  onAddAll?: () => void;
+  onAddAll?: () => number;
   onClear?: () => void;
   range: DateRange | null;
   shareUrl?: string;
@@ -26,6 +26,7 @@ type ContextBarProps = {
 };
 
 const COPIED_MS = 2_000;
+const ADDED_MS = 2_500;
 const REVOKE_DELAY_MS = 1_000;
 
 const copyLabels = {
@@ -74,6 +75,14 @@ const downloadCalendar = (content: string, name: string) => {
   }, REVOKE_DELAY_MS);
 };
 
+const addedText = (count: null | number) => {
+  if (count === null) {
+    return 'Додај во мој';
+  }
+
+  return count === 0 ? 'Веќе се додадени' : `Додадени ${String(count)}`;
+};
+
 const ContextBar = ({
   cards,
   onAddAll,
@@ -87,6 +96,15 @@ const ContextBar = ({
   const [copyState, setCopyState] = useState<'copied' | 'failed' | 'idle'>(
     'idle',
   );
+  const [addedCount, setAddedCount] = useState<null | number>(null);
+  const addedTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(
+    () => () => {
+      clearTimeout(addedTimerRef.current);
+    },
+    [],
+  );
   const canExport = range !== null && versionId !== null && cards.length > 0;
   const copyLink = async (url: string) => {
     try {
@@ -99,6 +117,32 @@ const ContextBar = ({
       setCopyState('idle');
     }, COPIED_MS);
   };
+  const share = async (url: string) => {
+    // Phones get the system share sheet; desktops copy the link.
+    if (
+      typeof navigator.share === 'function' &&
+      matchMedia('(pointer: coarse)').matches
+    ) {
+      try {
+        await navigator.share({ title, url });
+
+        return;
+      } catch (error) {
+        // Dismissing the share sheet rejects with AbortError; nothing to do.
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+    await copyLink(url);
+  };
+  const addAll = (handler: () => number) => {
+    setAddedCount(handler());
+    clearTimeout(addedTimerRef.current);
+    addedTimerRef.current = setTimeout(() => {
+      setAddedCount(null);
+    }, ADDED_MS);
+  };
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -110,13 +154,22 @@ const ContextBar = ({
         {onAddAll ? (
           <ActionButton
             disabled={cards.length === 0}
-            onClick={onAddAll}
+            onClick={() => {
+              addAll(onAddAll);
+            }}
           >
-            <BookmarkPlusIcon
-              aria-hidden="true"
-              className="size-3.5"
-            />
-            Додај во мој
+            {addedCount === null ? (
+              <BookmarkPlusIcon
+                aria-hidden="true"
+                className="size-3.5"
+              />
+            ) : (
+              <CheckIcon
+                aria-hidden="true"
+                className="size-3.5"
+              />
+            )}
+            <span aria-live="polite">{addedText(addedCount)}</span>
           </ActionButton>
         ) : null}
         <ActionButton
@@ -164,7 +217,7 @@ const ContextBar = ({
         {shareUrl ? (
           <ActionButton
             onClick={() => {
-              void copyLink(shareUrl);
+              void share(shareUrl);
             }}
           >
             {copyState === 'copied' ? (
