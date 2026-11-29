@@ -6,7 +6,7 @@ import {
   PrinterIcon,
   Trash2Icon,
 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { captureEvent } from '@/lib/analytics';
@@ -97,6 +97,14 @@ const ContextBar = ({
     'idle',
   );
   const [addedCount, setAddedCount] = useState<null | number>(null);
+  const addedTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(
+    () => () => {
+      clearTimeout(addedTimerRef.current);
+    },
+    [],
+  );
   const canExport = range !== null && versionId !== null && cards.length > 0;
   const copyLink = async (url: string) => {
     try {
@@ -117,16 +125,21 @@ const ContextBar = ({
     ) {
       try {
         await navigator.share({ title, url });
-      } catch {
-        // Dismissing the share sheet rejects; nothing to report.
+
+        return;
+      } catch (error) {
+        // Dismissing the share sheet rejects with AbortError; nothing to do.
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
       }
-      return;
     }
     await copyLink(url);
   };
   const addAll = (handler: () => number) => {
     setAddedCount(handler());
-    setTimeout(() => {
+    clearTimeout(addedTimerRef.current);
+    addedTimerRef.current = setTimeout(() => {
       setAddedCount(null);
     }, ADDED_MS);
   };
