@@ -1,10 +1,4 @@
-import type {
-  CSSProperties,
-  FocusEventHandler,
-  MouseEventHandler,
-  ReactNode,
-} from 'react';
-
+import * as Dialog from '@radix-ui/react-dialog';
 import {
   BookmarkIcon,
   ClockIcon,
@@ -13,9 +7,17 @@ import {
   UserIcon,
   UsersIcon,
 } from 'lucide-react';
+import {
+  type CSSProperties,
+  type FocusEventHandler,
+  type MouseEventHandler,
+  type ReactNode,
+  useState,
+} from 'react';
 
 import type { ViewMode } from '@/lib/types';
 
+import { CardDetails } from '@/components/CardDetails';
 import { cardTimeLabel, lessonType, type LessonType } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
 
@@ -126,7 +128,7 @@ const EntityLinks = ({
         {entities.map((entity) =>
           onNavigate ? (
             <button
-              className="max-w-full truncate rounded-sm text-left pointer-coarse:py-1 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="pointer-events-auto max-w-full truncate rounded-sm text-left pointer-coarse:py-1 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               key={entity.id}
               onClick={() => {
                 onNavigate(view, entity);
@@ -165,147 +167,154 @@ const CardBlock = ({
 }: CardBlockProps) => {
   const type = lessonType(card.subject.name);
   const typeStyle = type ? lessonStyles[type] : null;
-  const classroomNames = card.classrooms.map((room) => room.name).join(', ');
-  const tooltipLines = [
-    card.subject.name,
-    cardTimeLabel(card),
-    ...(card.teachers.length > 0
-      ? ['', ...card.teachers.map((teacher) => teacher.name)]
-      : []),
-    '',
-    classroomNames.length > 0 ? classroomNames : 'Без просторија',
-    ...(card.classes.length > 0
-      ? ['', card.classes.map((entity) => entity.name).join(', ')]
-      : []),
-  ];
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
   return (
-    <article
-      className={cn(
-        'group/card relative flex h-full min-h-24 flex-col gap-1 overflow-hidden rounded-lg border bg-card p-2 pl-3 shadow-sm transition-all hover:border-primary/40 hover:shadow-md print:break-inside-avoid print:shadow-none',
-        hasConflict && 'border-destructive ring-1 ring-destructive',
-        className,
-      )}
-      onBlur={onBlur}
-      onFocus={onFocus}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
-      style={style}
-      title={tooltipLines.join('\n')}
+    <CardDetails
+      card={card}
+      hasConflict={hasConflict}
+      isSaved={isSaved}
+      onNavigate={onNavigate}
+      onOpenChange={setIsDetailsOpen}
+      onToggleSaved={onToggleSaved}
+      open={isDetailsOpen}
+      type={typeStyle}
     >
-      <span
-        aria-hidden="true"
+      <article
         className={cn(
-          'absolute inset-y-0 left-0 w-1',
-          typeStyle?.bar ?? 'bg-muted-foreground/50',
+          'group/card relative flex h-full min-h-24 flex-col gap-1 overflow-hidden rounded-lg border bg-card p-2 pl-3 shadow-sm transition-all hover:border-primary/40 hover:shadow-md print:break-inside-avoid print:shadow-none',
+          hasConflict && 'border-destructive ring-1 ring-destructive',
+          className,
         )}
-      />
-      <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-        <ClockIcon
+        onBlur={onBlur}
+        onFocus={onFocus}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+        style={style}
+      >
+        <span
           aria-hidden="true"
-          className="size-3 shrink-0"
+          className={cn(
+            'absolute inset-y-0 left-0 w-1',
+            typeStyle?.bar ?? 'bg-muted-foreground/50',
+          )}
         />
-        <span className="whitespace-nowrap tabular-nums">
-          {cardTimeLabel(card)}
-        </span>
-        {typeStyle ? (
-          <span
-            className={cn(
-              'rounded px-1 py-px text-[10px] font-semibold',
-              typeStyle.badge,
-            )}
-            title={typeStyle.label}
-          >
-            {typeStyle.short}
-          </span>
-        ) : null}
-        {hasConflict ? (
-          <TriangleAlertIcon
-            aria-label="Преклопување"
-            className="size-3.5 shrink-0 text-destructive"
-            role="img"
+        {/* Covers the card so a tap anywhere opens details; the card's own
+            buttons sit above it and keep working. */}
+        <Dialog.Trigger
+          aria-label={`Детали: ${card.subject.name}`}
+          className="absolute inset-0 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring print:hidden"
+        />
+        <div className="pointer-events-none relative flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+          <ClockIcon
+            aria-hidden="true"
+            className="size-3 shrink-0"
           />
-        ) : null}
-        {onToggleSaved ? (
-          <button
-            aria-label={
-              isSaved ? 'Отстрани од мој распоред' : 'Додај во мој распоред'
-            }
-            aria-pressed={isSaved}
-            className="ml-auto inline-flex size-6 shrink-0 items-center justify-center rounded-sm hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden"
-            onClick={() => {
-              onToggleSaved(card.id);
-            }}
-            type="button"
-          >
-            <BookmarkIcon
-              aria-hidden="true"
-              className={cn('size-3.5', isSaved && 'fill-primary text-primary')}
+          <span className="whitespace-nowrap tabular-nums">
+            {cardTimeLabel(card)}
+          </span>
+          {typeStyle ? (
+            <span
+              className={cn(
+                'rounded px-1 py-px text-[10px] font-semibold',
+                typeStyle.badge,
+              )}
+              title={typeStyle.label}
+            >
+              {typeStyle.short}
+            </span>
+          ) : null}
+          {hasConflict ? (
+            <TriangleAlertIcon
+              aria-label="Преклопување"
+              className="size-3.5 shrink-0 text-destructive"
+              role="img"
             />
-          </button>
-        ) : null}
-      </div>
-      <h3 className="line-clamp-2 text-[13px] font-bold leading-tight text-foreground">
-        {onNavigate ? (
-          <button
-            className="rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={() => {
-              onNavigate('subject', card.subject);
-            }}
-            type="button"
-          >
-            {card.subject.name}
-          </button>
-        ) : (
-          card.subject.name
-        )}
-      </h3>
-      <div className="mt-auto flex flex-col gap-0.5 text-xs text-muted-foreground">
-        <EntityLinks
-          entities={card.teachers}
-          icon={
-            <UserIcon
-              aria-hidden="true"
-              className={iconClass}
-            />
-          }
-          onNavigate={onNavigate}
-          view="teacher"
-        />
-        {card.classrooms.length > 0 ? (
+          ) : null}
+          {onToggleSaved ? (
+            <button
+              aria-label={
+                isSaved ? 'Отстрани од мој распоред' : 'Додај во мој распоред'
+              }
+              aria-pressed={isSaved}
+              className="pointer-events-auto ml-auto inline-flex size-6 shrink-0 items-center justify-center rounded-sm hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden"
+              onClick={() => {
+                onToggleSaved(card.id);
+              }}
+              type="button"
+            >
+              <BookmarkIcon
+                aria-hidden="true"
+                className={cn(
+                  'size-3.5',
+                  isSaved && 'fill-primary text-primary',
+                )}
+              />
+            </button>
+          ) : null}
+        </div>
+        <h3 className="pointer-events-none relative line-clamp-2 text-[13px] font-bold leading-tight text-foreground">
+          {onNavigate ? (
+            <button
+              className="pointer-events-auto rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => {
+                onNavigate('subject', card.subject);
+              }}
+              type="button"
+            >
+              {card.subject.name}
+            </button>
+          ) : (
+            card.subject.name
+          )}
+        </h3>
+        <div className="pointer-events-none relative mt-auto flex flex-col gap-0.5 text-xs text-muted-foreground">
           <EntityLinks
-            entities={card.classrooms}
+            entities={card.teachers}
             icon={
-              <MapPinIcon
+              <UserIcon
                 aria-hidden="true"
                 className={iconClass}
               />
             }
             onNavigate={onNavigate}
-            view="classroom"
+            view="teacher"
           />
-        ) : (
-          <span className="flex items-center gap-1.5">
-            <MapPinIcon
-              aria-hidden="true"
-              className={iconClass}
+          {card.classrooms.length > 0 ? (
+            <EntityLinks
+              entities={card.classrooms}
+              icon={
+                <MapPinIcon
+                  aria-hidden="true"
+                  className={iconClass}
+                />
+              }
+              onNavigate={onNavigate}
+              view="classroom"
             />
-            Без просторија
-          </span>
-        )}
-        <EntityLinks
-          entities={card.classes}
-          icon={
-            <UsersIcon
-              aria-hidden="true"
-              className={iconClass}
-            />
-          }
-          onNavigate={onNavigate}
-          view="class"
-        />
-      </div>
-    </article>
+          ) : (
+            <span className="flex items-center gap-1.5">
+              <MapPinIcon
+                aria-hidden="true"
+                className={iconClass}
+              />
+              Без просторија
+            </span>
+          )}
+          <EntityLinks
+            entities={card.classes}
+            icon={
+              <UsersIcon
+                aria-hidden="true"
+                className={iconClass}
+              />
+            }
+            onNavigate={onNavigate}
+            view="class"
+          />
+        </div>
+      </article>
+    </CardDetails>
   );
 };
 
