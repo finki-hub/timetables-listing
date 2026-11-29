@@ -1,16 +1,23 @@
-import { TriangleAlertIcon } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import {
+  ArchiveIcon,
+  BookmarkIcon,
+  type LucideIcon,
+  TriangleAlertIcon,
+} from 'lucide-react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import type { useMySchedule } from '@/hooks/use-my-schedule';
 import type { useTimetable } from '@/hooks/use-timetable';
 import type { UrlState, useUrlState } from '@/hooks/use-url-state';
 import type { ViewMode } from '@/lib/types';
 
+import { LessonLegend } from '@/components/CardBlock';
 import { ContextBar } from '@/components/ContextBar';
 import { LoadError } from '@/components/LoadError';
 import { NowNextBanner } from '@/components/NowNextBanner';
 import { TimetableControls } from '@/components/TimetableControls';
 import { TimetableGrid } from '@/components/TimetableGrid';
+import { Button } from '@/components/ui/button';
 import { VersionSelect } from '@/components/VersionSelect';
 import { captureEvent } from '@/lib/analytics';
 import {
@@ -18,6 +25,7 @@ import {
   isWithinRange,
   parseVersion,
   type SkopjeNow,
+  versionLabel,
 } from '@/lib/schedule';
 
 import type { NamedEntity } from '../../../api/src/types';
@@ -32,6 +40,16 @@ type SchedulePageProps = {
 };
 
 const WORK_DAYS = 5;
+const UNDO_MS = 10_000;
+
+const noop = () => {};
+
+const pickPrompts: Record<ViewMode, string> = {
+  class: 'Избери група',
+  classroom: 'Избери просторија',
+  subject: 'Избери предмет',
+  teacher: 'Избери професор',
+};
 
 const countLabel = (count: number) =>
   count === 1 ? '1 термин' : `${String(count)} термини`;
@@ -155,6 +173,201 @@ const ConflictNotice = ({ count }: { count: number }) => (
   </output>
 );
 
+type NoticeProps = {
+  actionLabel: string;
+  children: ReactNode;
+  icon: LucideIcon;
+  onAction: () => void;
+};
+
+const Notice = ({
+  actionLabel,
+  children,
+  icon: Icon,
+  onAction,
+}: NoticeProps) => (
+  <output className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-muted/40 p-3 text-sm print:hidden">
+    <span className="flex min-w-0 flex-1 items-center gap-2">
+      <Icon
+        aria-hidden="true"
+        className="size-4 shrink-0 text-muted-foreground"
+      />
+      <span className="min-w-0">{children}</span>
+    </span>
+    <Button
+      onClick={onAction}
+      size="sm"
+      type="button"
+      variant="outline"
+    >
+      {actionLabel}
+    </Button>
+  </output>
+);
+
+type MySchedule = ReturnType<typeof useMySchedule>;
+
+// Clearing is instant, so keep what was cleared for a while to offer an undo.
+const useClearUndo = (mySchedule: MySchedule, versionId: null | string) => {
+  const [cleared, setCleared] = useState<null | {
+    ids: string[];
+    versionId: string;
+  }>(null);
+
+  useEffect(() => {
+    if (cleared === null) {
+      return noop;
+    }
+
+    const timer = setTimeout(() => {
+      setCleared(null);
+    }, UNDO_MS);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [cleared]);
+
+  const pending =
+    cleared !== null && cleared.versionId === versionId ? cleared : null;
+
+  return {
+    clear: () => {
+      if (versionId !== null) {
+        setCleared({ ids: [...mySchedule.savedIds], versionId });
+      }
+      mySchedule.clear();
+    },
+    hasUndo: pending !== null,
+    undo: () => {
+      if (pending) {
+        mySchedule.addMany(pending.ids);
+      }
+      setCleared(null);
+    },
+  };
+};
+
+const MyScheduleNotices = ({
+  conflictCount,
+  hasUndo,
+  onUndo,
+}: {
+  conflictCount: number;
+  hasUndo: boolean;
+  onUndo: () => void;
+}) => (
+  <>
+    {conflictCount > 0 ? <ConflictNotice count={conflictCount} /> : null}
+    {hasUndo ? (
+      <Notice
+        actionLabel="Врати"
+        icon={BookmarkIcon}
+        onAction={onUndo}
+      >
+        Распоредот е исчистен.
+      </Notice>
+    ) : null}
+  </>
+);
+
+// A timetable is loaded but nothing is chosen yet.
+const isAwaitingPick = (timetable: ReturnType<typeof useTimetable>) =>
+  timetable.timetable !== null && timetable.selectedEntity === null;
+
+const scheduleTitle = (isMyPage: boolean, entity: NamedEntity | null) =>
+  isMyPage ? 'Мој распоред' : (entity?.name ?? 'Распоред');
+
+type VersionNoticesProps = {
+  isMyPage: boolean;
+  isScheduleEmpty: boolean;
+  mySchedule: MySchedule;
+  onOpenVersion: (versionId: string) => void;
+  timetable: ReturnType<typeof useTimetable>;
+};
+
+const VersionNotices = ({
+  isMyPage,
+  isScheduleEmpty,
+  mySchedule,
+  onOpenVersion,
+  timetable,
+}: VersionNoticesProps) => {
+  const currentVersion = timetable.versions.find((version) => !version.hidden);
+  const isArchived = timetable.selectedVersion?.hidden === true;
+  // Saved card ids belong to one version, so a new version starts empty;
+  // point to the versions that still hold saved classes.
+  const otherVersions =
+    isMyPage && isScheduleEmpty
+      ? timetable.versions
+          .map((version) => ({
+            count:
+              mySchedule.otherVersionCounts.find(
+                (entry) => entry.versionId === version.id,
+              )?.count ?? 0,
+            version,
+          }))
+          .filter(({ count }) => count > 0)
+      : [];
+
+  return (
+    <>
+      {isArchived && currentVersion ? (
+        <Notice
+          actionLabel="Отвори тековен"
+          icon={ArchiveIcon}
+          onAction={() => {
+            onOpenVersion(currentVersion.id);
+          }}
+        >
+          Гледаш архивска верзија на распоредот.
+        </Notice>
+      ) : null}
+      {otherVersions.map(({ count, version }) => (
+        <Notice
+          actionLabel="Отвори"
+          icon={BookmarkIcon}
+          key={version.id}
+          onAction={() => {
+            onOpenVersion(version.id);
+          }}
+        >
+          {countLabel(count)} зачувани во „{versionLabel(version)}“.
+        </Notice>
+      ))}
+    </>
+  );
+};
+
+const gridMode = ({
+  conflictIds,
+  isMyPage,
+  needsPick,
+  view,
+}: {
+  conflictIds: Set<string>;
+  isMyPage: boolean;
+  needsPick: boolean;
+  view: ViewMode;
+}) => {
+  if (isMyPage) {
+    return {
+      conflictIds,
+      emptyDescription:
+        'Отвори распоред и означи термини со иконата за обележување, или додај цела група со „Додај во мој“.',
+      emptyTitle: 'Твојот распоред е празен',
+    };
+  }
+
+  return needsPick
+    ? {
+        emptyDescription:
+          'Пребарај во полето погоре за да го видиш распоредот.',
+        emptyTitle: pickPrompts[view],
+      }
+    : {};
+};
+
 const SchedulePage = ({
   mySchedule,
   now,
@@ -165,6 +378,7 @@ const SchedulePage = ({
 }: SchedulePageProps) => {
   const isMyPage = urlState.page === 'my';
   const meta = scheduleMeta(timetable.selectedVersion, now);
+  const clearUndo = useClearUndo(mySchedule, meta.versionId);
   const myCards = useMemo(
     () =>
       (timetable.timetable?.cards ?? []).filter((card) =>
@@ -174,31 +388,22 @@ const SchedulePage = ({
   );
   const conflictIds = useMemo(() => findConflicts(myCards), [myCards]);
   const cards = isMyPage ? myCards : timetable.visibleCards;
-  const title = isMyPage
-    ? 'Мој распоред'
-    : (timetable.selectedEntity?.name ?? 'Распоред');
+  const title = scheduleTitle(isMyPage, timetable.selectedEntity);
+  const addAll = () => mySchedule.addMany(cards.map((card) => card.id));
+  const selectedEntityId = timetable.selectedEntity?.id ?? null;
   const barActions = isMyPage
-    ? { onClear: mySchedule.clear }
+    ? { onClear: clearUndo.clear }
     : {
-        onAddAll: () => {
-          mySchedule.addMany(cards.map((card) => card.id));
-        },
+        onAddAll: addAll,
         // Saved classes live in this browser, so only entity views are shareable.
         shareUrl: buildShareUrl(
           urlState.view,
           meta.versionId,
-          timetable.selectedEntity?.id ?? null,
+          selectedEntityId,
         ),
       };
-  const gridMode = isMyPage
-    ? {
-        conflictIds,
-        emptyDescription:
-          'Отвори распоред и означи термини со иконата за обележување, или додај цела група со „Додај во мој“.',
-        emptyTitle: 'Твојот распоред е празен',
-      }
-    : {};
   const isReady = !timetable.isLoading && !timetable.error;
+  const needsPick = !isMyPage && isAwaitingPick(timetable);
 
   useEffect(() => {
     document.title = `${title} · ФИНКИ Хаб / Распореди`;
@@ -225,6 +430,18 @@ const SchedulePage = ({
       ) : null}
 
       {isReady ? (
+        <VersionNotices
+          isMyPage={isMyPage}
+          isScheduleEmpty={myCards.length === 0 && !clearUndo.hasUndo}
+          mySchedule={mySchedule}
+          onOpenVersion={(versionId) => {
+            setUrlState({ entityId: null, versionId });
+          }}
+          timetable={timetable}
+        />
+      ) : null}
+
+      {isReady && !needsPick ? (
         <ContextBar
           cards={cards}
           {...barActions}
@@ -242,9 +459,15 @@ const SchedulePage = ({
         />
       ) : null}
 
-      {isMyPage && conflictIds.size > 0 ? (
-        <ConflictNotice count={conflictIds.size} />
+      {isMyPage ? (
+        <MyScheduleNotices
+          conflictCount={conflictIds.size}
+          hasUndo={clearUndo.hasUndo}
+          onUndo={clearUndo.undo}
+        />
       ) : null}
+
+      {isReady && cards.length > 0 ? <LessonLegend cards={cards} /> : null}
 
       <section
         className="min-w-0"
@@ -259,7 +482,12 @@ const SchedulePage = ({
         {timetable.error ? null : (
           <TimetableGrid
             cards={cards}
-            {...gridMode}
+            {...gridMode({
+              conflictIds,
+              isMyPage,
+              needsPick,
+              view: urlState.view,
+            })}
             isLoading={timetable.isLoading}
             nowMinutes={meta.nowMinutes}
             onNavigate={onSelectEntity}

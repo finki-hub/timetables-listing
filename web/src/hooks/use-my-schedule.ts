@@ -99,18 +99,31 @@ const useMySchedule = (versionId: null | string) => {
     [update],
   );
 
+  // Returns how many of the cards were not saved yet.
   const addMany = useCallback(
     (cardIds: string[]) => {
       update((ids) => [...new Set([...ids, ...cardIds])]);
+
+      return cardIds.filter((id) => !savedIds.has(id)).length;
     },
-    [update],
+    [savedIds, update],
   );
 
   const clear = useCallback(() => {
     update(() => []);
   }, [update]);
 
-  return { addMany, clear, savedIds, toggle };
+  // Card ids are per version, so classes saved in another version do not show
+  // up here; callers point the user to them instead of an empty schedule.
+  const otherVersionCounts = useMemo(
+    () =>
+      Object.entries(stored)
+        .filter(([id, ids]) => id !== versionId && ids.length > 0)
+        .map(([id, ids]) => ({ count: ids.length, versionId: id })),
+    [stored, versionId],
+  );
+
+  return { addMany, clear, otherVersionCounts, savedIds, toggle };
 };
 
 export { useMySchedule };

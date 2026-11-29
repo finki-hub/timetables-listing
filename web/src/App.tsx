@@ -121,6 +121,7 @@ const App = () => {
             onChange={(page) => {
               setUrlState({ page, query: '' });
             }}
+            savedCount={mySchedule.savedIds.size}
           />
         </div>
 

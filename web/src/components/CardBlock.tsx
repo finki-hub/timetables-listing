@@ -67,6 +67,47 @@ const lessonStyles: Record<
   },
 };
 
+const lessonOrder: LessonType[] = ['lecture', 'exercise', 'combined', 'lab'];
+
+// Explains the colour bars and abbreviations, which are otherwise only in a
+// hover tooltip that touch users never see.
+const LessonLegend = ({ cards }: { cards: TimetableCard[] }) => {
+  const present = new Set(cards.map((card) => lessonType(card.subject.name)));
+  const types = lessonOrder.filter((type) => present.has(type));
+
+  if (types.length === 0) {
+    return null;
+  }
+
+  return (
+    <ul
+      aria-label="Видови настава"
+      className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
+    >
+      {types.map((type) => (
+        <li
+          className="flex items-center gap-1.5"
+          key={type}
+        >
+          <span
+            aria-hidden="true"
+            className={cn('h-3 w-1 rounded-full', lessonStyles[type].bar)}
+          />
+          <span
+            className={cn(
+              'rounded px-1 py-px text-[10px] font-semibold',
+              lessonStyles[type].badge,
+            )}
+          >
+            {lessonStyles[type].short}
+          </span>
+          {lessonStyles[type].label}
+        </li>
+      ))}
+    </ul>
+  );
+};
+
 const EntityLinks = ({
   entities,
   icon,
@@ -268,4 +309,4 @@ const CardBlock = ({
   );
 };
 
-export { CardBlock };
+export { CardBlock, LessonLegend };

@@ -1,6 +1,7 @@
 import { DoorOpenIcon } from 'lucide-react';
 import { useState } from 'react';
 
+import { Button } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
@@ -12,7 +13,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { dayNames } from '@/lib/constants';
 import { findFreeRooms, type SkopjeNow, toMinutes } from '@/lib/schedule';
 
-import type { NamedEntity, ParsedTimetable } from '../../../api/src/types';
+import type {
+  NamedEntity,
+  ParsedTimetable,
+  TimetableCard,
+} from '../../../api/src/types';
 
 type FieldProps = {
   label: string;
@@ -26,6 +31,35 @@ type RoomFinderProps = {
   now: SkopjeNow;
   onOpenRoom: (room: NamedEntity) => void;
   timetable: null | ParsedTimetable;
+};
+
+const freeRoomsLabel = (count: number) =>
+  count === 1 ? '1 слободна просторија' : `${String(count)} слободни простории`;
+
+// The next class in each room after a time, to say how long it stays free.
+const nextStartsAfter = (
+  cards: TimetableCard[],
+  dayIndex: number,
+  afterMinutes: number,
+) => {
+  const nextStartByRoom = new Map<string, string>();
+  const later = cards
+    .filter(
+      (card) =>
+        card.dayIndex === dayIndex && toMinutes(card.startTime) >= afterMinutes,
+    )
+    .toSorted(
+      (left, right) => toMinutes(right.startTime) - toMinutes(left.startTime),
+    );
+
+  // Latest first, so the earliest start is written last and wins.
+  for (const card of later) {
+    for (const room of card.classrooms) {
+      nextStartByRoom.set(room.id, card.startTime);
+    }
+  }
+
+  return nextStartByRoom;
 };
 
 const Field = ({ label, onChange, options, value }: FieldProps) => (
@@ -100,17 +134,32 @@ const RoomFinder = ({
     );
   }
 
+  const endMinutes = toMinutes(endPeriod.endTime);
+  const lastPeriod = periods.length - 1;
+  const nextStartByRoom = nextStartsAfter(timetable.cards, day, endMinutes);
+
+  const presets = [
+    {
+      label: hasPeriodLeftToday ? 'Сега' : 'Прв час',
+      value: { day: defaultDay, from: defaultPeriod, to: defaultPeriod },
+    },
+    {
+      label: 'Остаток од денот',
+      value: { day: defaultDay, from: defaultPeriod, to: lastPeriod },
+    },
+  ];
+
   const freeRooms = findFreeRooms({
     cards: timetable.cards,
     classrooms: timetable.classrooms,
     dayIndex: day,
-    endMinutes: toMinutes(endPeriod.endTime),
+    endMinutes,
     startMinutes: toMinutes(startPeriod.startTime),
   });
 
   return (
     <div className="grid gap-4">
-      <div className="grid gap-3 rounded-xl border bg-card p-3 shadow-sm sm:grid-cols-3">
+      <div className="grid gap-3 rounded-xl border bg-card p-3 shadow-sm sm:grid-cols-[repeat(3,minmax(0,1fr))_auto] sm:items-end">
         <Field
           label="Ден"
           onChange={(value) => {
@@ -141,10 +190,30 @@ const RoomFinder = ({
           }))}
           value={to}
         />
+        <div className="flex flex-wrap gap-2">
+          {presets.map((preset) => (
+            <Button
+              aria-pressed={
+                day === preset.value.day &&
+                from === preset.value.from &&
+                to === preset.value.to
+              }
+              className="aria-pressed:border-primary aria-pressed:text-primary"
+              key={preset.label}
+              onClick={() => {
+                setSelection(preset.value);
+              }}
+              type="button"
+              variant="outline"
+            >
+              {preset.label}
+            </Button>
+          ))}
+        </div>
       </div>
       <div>
         <h2 className="text-xl font-bold">
-          {freeRooms.length} слободни простории
+          {freeRoomsLabel(freeRooms.length)}
         </h2>
         <p className="text-sm text-muted-foreground">
           {dayNames[day]}, {startPeriod.startTime} – {endPeriod.endTime}. Според
@@ -166,7 +235,12 @@ const RoomFinder = ({
                   aria-hidden="true"
                   className="size-4 shrink-0 text-primary"
                 />
-                <span className="min-w-0 truncate">{room.name}</span>
+                <span className="min-w-0 flex-1 truncate">{room.name}</span>
+                <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">
+                  {nextStartByRoom.has(room.id)
+                    ? `до ${String(nextStartByRoom.get(room.id))}`
+                    : 'до крај на денот'}
+                </span>
               </button>
             </li>
           ))}

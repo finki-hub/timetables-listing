@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react';
 import { cn } from '@/lib/utils';
 
 type SegmentedTab<Value extends string> = {
+  badge?: number;
   label: string;
   value: Value;
 };
@@ -87,6 +88,11 @@ const SegmentedTabs = <Value extends string>({
           type="button"
         >
           {tab.label}
+          {tab.badge !== undefined && tab.badge > 0 ? (
+            <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 text-xs font-semibold tabular-nums text-primary">
+              {tab.badge}
+            </span>
+          ) : null}
         </button>
       );
     })}
