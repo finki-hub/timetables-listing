@@ -171,8 +171,12 @@ const CardBlock = ({
   const typeStyle = type ? lessonStyles[type] : null;
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   // Clicking the card body opens details; its own buttons and links act alone.
+  // Selecting text also ends in a click; leave that selection alone.
   const openDetails = (event: MouseEvent<HTMLElement>) => {
-    if (!(event.target as HTMLElement).closest('button, a')) {
+    if (
+      getSelection()?.isCollapsed !== false &&
+      !(event.target as HTMLElement).closest('button, a')
+    ) {
       setIsDetailsOpen(true);
     }
   };

@@ -209,74 +209,78 @@ const CardDetails = ({
       {children}
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
-        <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85vh] flex-col gap-4 overflow-y-auto rounded-t-xl border bg-card p-5 text-card-foreground shadow-xl data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-bottom-4 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-4 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
-          <DetailsHeader
-            card={card}
-            type={type}
-          />
-          <Dialog.Close
-            aria-label="Затвори"
-            className="absolute right-3 top-3 inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <XIcon
-              aria-hidden="true"
-              className="size-4"
+        <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col rounded-t-xl border bg-card text-card-foreground shadow-xl data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-bottom-4 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-4 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
+          {/* The header stays put while long group lists scroll below it. */}
+          <div className="relative shrink-0 p-5 pb-3">
+            <DetailsHeader
+              card={card}
+              type={type}
             />
-          </Dialog.Close>
-
-          {hasConflict ? (
-            <p className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-2 text-sm">
-              <TriangleAlertIcon
+            <Dialog.Close
+              aria-label="Затвори"
+              className="absolute right-3 top-3 inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <XIcon
                 aria-hidden="true"
-                className="size-4 shrink-0 text-destructive"
+                className="size-4"
               />
-              Се преклопува со друг зачуван термин.
-            </p>
-          ) : null}
+            </Dialog.Close>
+          </div>
+          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
+            {hasConflict ? (
+              <p className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-2 text-sm">
+                <TriangleAlertIcon
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-destructive"
+                />
+                Се преклопува со друг зачуван термин.
+              </p>
+            ) : null}
 
-          <div className="grid gap-3">
-            <DetailRow
-              entities={card.teachers}
-              icon={
-                <UserIcon
-                  aria-hidden="true"
-                  className={detailIconClass}
-                />
-              }
-              label="Професори"
-              onNavigate={navigate?.('teacher') ?? null}
-            />
-            <DetailRow
-              emptyText="Без просторија"
-              entities={card.classrooms}
-              icon={
-                <MapPinIcon
-                  aria-hidden="true"
-                  className={detailIconClass}
-                />
-              }
-              label="Простории"
-              onNavigate={navigate?.('classroom') ?? null}
-            />
-            <DetailRow
-              entities={card.classes}
-              icon={
-                <UsersIcon
-                  aria-hidden="true"
-                  className={detailIconClass}
-                />
-              }
-              label="Групи"
-              onNavigate={navigate?.('class') ?? null}
+            <div className="grid gap-3">
+              <DetailRow
+                entities={card.teachers}
+                icon={
+                  <UserIcon
+                    aria-hidden="true"
+                    className={detailIconClass}
+                  />
+                }
+                label="Професори"
+                onNavigate={navigate?.('teacher') ?? null}
+              />
+              <DetailRow
+                emptyText="Без просторија"
+                entities={card.classrooms}
+                icon={
+                  <MapPinIcon
+                    aria-hidden="true"
+                    className={detailIconClass}
+                  />
+                }
+                label="Простории"
+                onNavigate={navigate?.('classroom') ?? null}
+              />
+              <DetailRow
+                entities={card.classes}
+                icon={
+                  <UsersIcon
+                    aria-hidden="true"
+                    className={detailIconClass}
+                  />
+                }
+                label="Групи"
+                onNavigate={navigate?.('class') ?? null}
+              />
+            </div>
+
+            <DetailsActions
+              card={card}
+              isSaved={isSaved}
+              navigate={navigate}
+              {...(onToggleSaved ? { onToggleSaved } : {})}
             />
           </div>
-
-          <DetailsActions
-            card={card}
-            isSaved={isSaved}
-            navigate={navigate}
-            {...(onToggleSaved ? { onToggleSaved } : {})}
-          />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
