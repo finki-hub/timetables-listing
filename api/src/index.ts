@@ -5,7 +5,6 @@ import { routePath } from 'hono/route';
 import type { Env } from '@/env.js';
 
 import {
-  captureCatalogQuery,
   captureException,
   captureQueryZeroResults,
   captureRequestCompleted,
@@ -27,6 +26,11 @@ const toOutcome = (status: number): 'client_error' | 'ok' | 'server_error' => {
 
   return status < 400 ? 'ok' : errorOutcome;
 };
+type AnalyticsVariables = {
+  cacheHit: boolean | undefined;
+  resultCount: number | undefined;
+};
+
 const TIMETABLE_CACHE_TTL = 3_600; // 1 hour
 // An archived response is cached briefly, so EduPage is tried again soon.
 const ARCHIVE_CACHE_TTL = 300; // 5 minutes
@@ -38,9 +42,20 @@ const responseHeaders = (source: Source): Record<string, string> => ({
   'X-Timetables-Source': source,
 });
 
-const app = new Hono<{ Bindings: Env }>()
+const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
   .onError((err, c) => {
     console.error(err);
+
+    // Only the error type and the route are reported, never the message.
+    c.executionCtx.waitUntil(
+      captureException(c.env, {
+        path: new URL(c.req.url).pathname,
+
+        route: routePath(c),
+        service: SERVICE_NAME,
+        type: err.constructor.name,
+      }),
+    );
 
     return c.json({ error: 'Internal Server Error' }, 500);
   })
@@ -54,51 +69,36 @@ const app = new Hono<{ Bindings: Env }>()
   .use('*', async (c, next) => {
     const start = Date.now();
 
-    let caughtError: unknown;
+    // eslint-disable-next-line n/callback-return -- Post-response analytics must run after next() resolves.
+    await next();
 
-    try {
-      // eslint-disable-next-line n/callback-return -- Post-response analytics must run after next() resolves.
-      await next();
-    } catch (error) {
-      caughtError = error;
+    // CORS preflights are answered above, but are never worth an event.
+    if (c.req.method === 'OPTIONS') {
+      return;
     }
 
-    const ms = Date.now() - start;
-    const path = new URL(c.req.url).pathname;
-    const status = caughtError === undefined ? c.res.status : 500;
+    // Handler errors never reach this point as exceptions: Hono passes them to
+    // onError, which sets a 500 response, so the status is read from c.res.
+    const status = c.res.status;
+    const cacheHit = c.get('cacheHit');
+    const resultCount = c.get('resultCount');
 
     c.executionCtx.waitUntil(
       captureRequestCompleted(c.env, {
         // eslint-disable-next-line camelcase -- PostHog property names are snake_case.
-        duration_ms: ms,
+        cache_hit: cacheHit,
+        // eslint-disable-next-line camelcase -- PostHog property names are snake_case.
+        duration_ms: Date.now() - start,
         method: c.req.method,
         outcome: toOutcome(status),
+        // eslint-disable-next-line camelcase -- PostHog property names are snake_case.
+        result_count: resultCount,
         // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- routePath helper uses loose Context<any> signature.
         route: routePath(c),
         service: SERVICE_NAME,
         status,
       }),
     );
-
-    if (caughtError === undefined) return;
-
-    c.executionCtx.waitUntil(
-      captureException(c.env, {
-        message:
-          caughtError instanceof Error
-            ? caughtError.message
-            : JSON.stringify(caughtError),
-        path,
-        service: SERVICE_NAME,
-        type:
-          caughtError instanceof Error
-            ? caughtError.constructor.name
-            : 'UnknownError',
-      }),
-    );
-
-    // eslint-disable-next-line @typescript-eslint/only-throw-error -- re-throwing an unknown caught value.
-    throw caughtError;
   })
   .get('/timetables', async (c) => {
     const cache = caches.default;
@@ -106,13 +106,7 @@ const app = new Hono<{ Bindings: Env }>()
     const cachedResponse = await cache.match(cacheKey);
 
     if (cachedResponse) {
-      c.executionCtx.waitUntil(
-        captureCatalogQuery(c.env, {
-          cacheHit: true,
-          route: '/timetables',
-          service: SERVICE_NAME,
-        }),
-      );
+      c.set('cacheHit', true);
 
       return new Response(cachedResponse.body, cachedResponse);
     }
@@ -124,14 +118,8 @@ const app = new Hono<{ Bindings: Env }>()
       },
     );
 
-    c.executionCtx.waitUntil(
-      captureCatalogQuery(c.env, {
-        cacheHit: false,
-        resultCount: timetables.length,
-        route: '/timetables',
-        service: SERVICE_NAME,
-      }),
-    );
+    c.set('cacheHit', false);
+    c.set('resultCount', timetables.length);
 
     if (timetables.length === 0) {
       c.executionCtx.waitUntil(
@@ -160,13 +148,7 @@ const app = new Hono<{ Bindings: Env }>()
       const cachedResponse = await cache.match(cacheKey);
 
       if (cachedResponse) {
-        c.executionCtx.waitUntil(
-          captureCatalogQuery(c.env, {
-            cacheHit: true,
-            route: '/timetables/:id',
-            service: SERVICE_NAME,
-          }),
-        );
+        c.set('cacheHit', true);
 
         return new Response(cachedResponse.body, cachedResponse);
       }
@@ -181,14 +163,8 @@ const app = new Hono<{ Bindings: Env }>()
 
       const { source, timetable } = result;
 
-      c.executionCtx.waitUntil(
-        captureCatalogQuery(c.env, {
-          cacheHit: false,
-          resultCount: timetable.cards.length,
-          route: '/timetables/:id',
-          service: SERVICE_NAME,
-        }),
-      );
+      c.set('cacheHit', false);
+      c.set('resultCount', timetable.cards.length);
 
       if (timetable.cards.length === 0) {
         c.executionCtx.waitUntil(
