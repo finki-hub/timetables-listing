@@ -1,4 +1,4 @@
-import type { PostHog } from 'posthog-js';
+import type { CaptureResult, PostHog } from 'posthog-js';
 
 const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com';
 
@@ -18,6 +18,61 @@ type PendingEvent = {
   properties: Record<string, unknown> | undefined;
   // Sent explicitly, so queued events keep the time they happened.
   timestamp?: Date;
+};
+
+// Properties posthog-js fills with page URLs. The search text lives in the URL
+// query string, which is sent separately as the `query` event property.
+const URL_PROPERTIES = new Set([
+  '$current_url',
+  '$initial_current_url',
+  '$initial_referrer',
+  '$prev_pageview_pathname',
+  '$referrer',
+  '$session_entry_referrer',
+  '$session_entry_url',
+]);
+
+const QUERY_OR_HASH = /[#?]/u;
+
+const stripQueryAndHash = (value: string): string => {
+  const end = value.search(QUERY_OR_HASH);
+
+  return end === -1 ? value : value.slice(0, end);
+};
+
+const stripUrlProperties = (properties: unknown) => {
+  if (typeof properties !== 'object' || properties === null) {
+    return;
+  }
+
+  const record = properties as Record<string, unknown>;
+
+  for (const key of URL_PROPERTIES) {
+    const value = record[key];
+
+    if (typeof value === 'string') {
+      record[key] = stripQueryAndHash(value);
+    }
+  }
+};
+
+export const sanitizeEvent = (event: CaptureResult | null) => {
+  if (!event) {
+    return event;
+  }
+
+  // Initial URLs can also travel in person property updates.
+  for (const properties of [
+    event.properties,
+    event.properties['$set'],
+    event.properties['$set_once'],
+    event.$set,
+    event.$set_once,
+  ]) {
+    stripUrlProperties(properties);
+  }
+
+  return event;
 };
 
 const pendingEvents: PendingEvent[] = [];
@@ -43,14 +98,31 @@ const loadPostHog = async () => {
 
     posthog.init(posthogKey, {
       // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
+      advanced_disable_feature_flags: true,
+      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
+      advanced_disable_flags: true,
+      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
       api_host: posthogHost,
-      autocapture: true,
+      autocapture: false,
+      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
+      before_send: sanitizeEvent,
+      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
+      capture_dead_clicks: false,
       // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
       capture_exceptions: true,
       // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
+      capture_heatmaps: false,
+      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
+      capture_pageleave: false,
+      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
       capture_pageview: 'history_change',
       // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
-      person_profiles: 'identified_only',
+      disable_session_recording: true,
+      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
+      disable_surveys: true,
+      persistence: 'memory',
+      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
+      person_profiles: 'never',
     });
     posthog.register({ service: 'timetables-listing' });
     sdk.client = posthog;
