@@ -73,6 +73,9 @@ export const captureException = (
   { path, route, service, type }: ExceptionProperties,
 ): Promise<void> =>
   sendEvent(env, '$exception', {
+    // Without a message or stack, group issues by error type and route.
+    // eslint-disable-next-line camelcase -- PostHog property names are snake_case.
+    $exception_fingerprint: `${type}:${route}`,
     // eslint-disable-next-line camelcase -- PostHog exception list property is snake_case.
     $exception_list: [
       { mechanism: { handled: false, synthetic: false }, type },

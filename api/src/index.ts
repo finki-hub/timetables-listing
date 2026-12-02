@@ -50,7 +50,6 @@ const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
     c.executionCtx.waitUntil(
       captureException(c.env, {
         path: new URL(c.req.url).pathname,
-
         route: routePath(c),
         service: SERVICE_NAME,
         type: err.constructor.name,
@@ -71,11 +70,6 @@ const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
 
     // eslint-disable-next-line n/callback-return -- Post-response analytics must run after next() resolves.
     await next();
-
-    // CORS preflights are answered above, but are never worth an event.
-    if (c.req.method === 'OPTIONS') {
-      return;
-    }
 
     // Handler errors never reach this point as exceptions: Hono passes them to
     // onError, which sets a 500 response, so the status is read from c.res.

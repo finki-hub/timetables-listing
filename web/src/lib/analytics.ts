@@ -40,19 +40,36 @@ const stripQueryAndHash = (value: string): string => {
   return end === -1 ? value : value.slice(0, end);
 };
 
+const stripUrlProperties = (properties: unknown) => {
+  if (typeof properties !== 'object' || properties === null) {
+    return;
+  }
+
+  const record = properties as Record<string, unknown>;
+
+  for (const key of URL_PROPERTIES) {
+    const value = record[key];
+
+    if (typeof value === 'string') {
+      record[key] = stripQueryAndHash(value);
+    }
+  }
+};
+
 export const sanitizeEvent = (event: CaptureResult | null) => {
   if (!event) {
     return event;
   }
 
-  const { properties } = event;
-
-  for (const key of URL_PROPERTIES) {
-    const value: unknown = properties[key];
-
-    if (typeof value === 'string') {
-      properties[key] = stripQueryAndHash(value);
-    }
+  // Initial URLs can also travel in person property updates.
+  for (const properties of [
+    event.properties,
+    event.properties['$set'],
+    event.properties['$set_once'],
+    event.$set,
+    event.$set_once,
+  ]) {
+    stripUrlProperties(properties);
   }
 
   return event;
