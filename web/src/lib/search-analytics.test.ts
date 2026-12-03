@@ -34,9 +34,9 @@ describe('createSearchAnalytics', () => {
   it('captures a settled query once with an attempt id', () => {
     const { analytics, searches } = setup();
 
-    analytics.update({ count: 10, query: 'Б', ready: true });
+    analytics.update({ count: 10, query: 'Б', ready: true, scope: 'course' });
     vi.advanceTimersByTime(100);
-    analytics.update({ count: 3, query: ' Б1 ', ready: true });
+    analytics.update({ count: 3, query: ' Б1 ', ready: true, scope: 'course' });
     vi.advanceTimersByTime(SEARCH_SETTLE_MS);
 
     const [search, ...rest] = searches();
@@ -51,13 +51,27 @@ describe('createSearchAnalytics', () => {
     expect(search?.['search_attempt_id']).toMatch(UUID);
   });
 
+  it('starts an input attempt when the scope changes', () => {
+    const { analytics, searches } = setup();
+
+    analytics.update({ count: 3, query: 'Б1', ready: true, scope: 'teacher' });
+    vi.advanceTimersByTime(SEARCH_SETTLE_MS);
+    analytics.update({ count: 0, query: 'Б1', ready: true, scope: 'course' });
+    vi.advanceTimersByTime(SEARCH_SETTLE_MS);
+
+    expect(searches()).toMatchObject([
+      { result_count: 3, trigger: 'input' },
+      { result_count: 0, trigger: 'input' },
+    ]);
+  });
+
   it('does not repeat a search when a reload keeps the result count', () => {
     const { analytics, searches } = setup();
 
-    analytics.update({ count: 3, query: 'Б1', ready: true });
+    analytics.update({ count: 3, query: 'Б1', ready: true, scope: 'course' });
     vi.advanceTimersByTime(SEARCH_SETTLE_MS);
-    analytics.update({ count: 0, query: 'Б1', ready: false });
-    analytics.update({ count: 3, query: 'Б1', ready: true });
+    analytics.update({ count: 0, query: 'Б1', ready: false, scope: 'course' });
+    analytics.update({ count: 3, query: 'Б1', ready: true, scope: 'course' });
     vi.advanceTimersByTime(SEARCH_SETTLE_MS);
 
     expect(searches()).toHaveLength(1);
@@ -66,11 +80,11 @@ describe('createSearchAnalytics', () => {
   it('starts a data_update attempt when a reload changes the count', () => {
     const { analytics, captured, searches } = setup();
 
-    analytics.update({ count: 3, query: 'Б1', ready: true });
+    analytics.update({ count: 3, query: 'Б1', ready: true, scope: 'course' });
     vi.advanceTimersByTime(SEARCH_SETTLE_MS);
-    analytics.update({ count: 0, query: 'Б1', ready: false });
+    analytics.update({ count: 0, query: 'Б1', ready: false, scope: 'course' });
     vi.advanceTimersByTime(SEARCH_SETTLE_MS);
-    analytics.update({ count: 0, query: 'Б1', ready: true });
+    analytics.update({ count: 0, query: 'Б1', ready: true, scope: 'course' });
     vi.advanceTimersByTime(SEARCH_SETTLE_MS);
 
     const [first, second] = searches();
@@ -85,7 +99,7 @@ describe('createSearchAnalytics', () => {
   it('ignores counts while the timetable is loading', () => {
     const { analytics, captured } = setup();
 
-    analytics.update({ count: 0, query: 'Б1', ready: false });
+    analytics.update({ count: 0, query: 'Б1', ready: false, scope: 'course' });
     vi.advanceTimersByTime(SEARCH_SETTLE_MS * 2);
 
     expect(captured).toHaveLength(0);
@@ -94,7 +108,7 @@ describe('createSearchAnalytics', () => {
   it('links a result click to the settled search', () => {
     const { analytics, captured, searches } = setup();
 
-    analytics.update({ count: 3, query: 'Б1', ready: true });
+    analytics.update({ count: 3, query: 'Б1', ready: true, scope: 'course' });
     vi.advanceTimersByTime(SEARCH_SETTLE_MS);
     analytics.captureResultClick(1, '-17');
 
@@ -111,7 +125,7 @@ describe('createSearchAnalytics', () => {
   it('settles a pending search when a result is clicked', () => {
     const { analytics, captured } = setup();
 
-    analytics.update({ count: 3, query: 'Б1', ready: true });
+    analytics.update({ count: 3, query: 'Б1', ready: true, scope: 'course' });
     analytics.captureResultClick(0, '5');
 
     expect(captured.map(([event]) => event)).toEqual([
@@ -126,7 +140,7 @@ describe('createSearchAnalytics', () => {
   it('sends a click without a search when there is no query', () => {
     const { analytics, captured } = setup();
 
-    analytics.update({ count: 40, query: '', ready: true });
+    analytics.update({ count: 40, query: '', ready: true, scope: 'course' });
     analytics.captureResultClick(4, '9');
 
     expect(captured).toEqual([
@@ -137,10 +151,10 @@ describe('createSearchAnalytics', () => {
   it('starts a new attempt when the same query is typed again', () => {
     const { analytics, searches } = setup();
 
-    analytics.update({ count: 3, query: 'Б1', ready: true });
+    analytics.update({ count: 3, query: 'Б1', ready: true, scope: 'course' });
     vi.advanceTimersByTime(SEARCH_SETTLE_MS);
-    analytics.update({ count: 40, query: '', ready: true });
-    analytics.update({ count: 3, query: 'Б1', ready: true });
+    analytics.update({ count: 40, query: '', ready: true, scope: 'course' });
+    analytics.update({ count: 3, query: 'Б1', ready: true, scope: 'course' });
     vi.advanceTimersByTime(SEARCH_SETTLE_MS);
 
     expect(searches()).toHaveLength(2);
@@ -150,7 +164,7 @@ describe('createSearchAnalytics', () => {
   it('stops after dispose', () => {
     const { analytics, captured } = setup();
 
-    analytics.update({ count: 3, query: 'Б1', ready: true });
+    analytics.update({ count: 3, query: 'Б1', ready: true, scope: 'course' });
     analytics.dispose();
     vi.advanceTimersByTime(SEARCH_SETTLE_MS);
 

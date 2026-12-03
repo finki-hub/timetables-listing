@@ -11,20 +11,24 @@ export type SearchState = {
   query: string;
   // False while the timetable loads, when the count means nothing.
   ready: boolean;
+  // What is searched (the view). A new scope starts a new search.
+  scope: string;
 };
 
 type Capture = (event: string, properties: Record<string, unknown>) => void;
 
-// One search attempt per settled query. A data reload or a version switch only
-// starts a new attempt (trigger `data_update`) when the result count changes.
+// One search attempt per settled query and scope. A data reload or a version
+// switch only starts a new attempt (trigger `data_update`) when the result
+// count changes; a new query or scope is a new search (trigger `input`).
 export const createSearchAnalytics = (capture: Capture = captureEvent) => {
   type SettledSearch = {
     count: number;
     id: string;
     query: string;
+    scope: string;
   };
 
-  let state: SearchState = { count: 0, query: '', ready: false };
+  let state: SearchState = { count: 0, query: '', ready: false, scope: '' };
   let settled: SettledSearch | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -33,22 +37,24 @@ export const createSearchAnalytics = (capture: Capture = captureEvent) => {
     timer = undefined;
   };
 
-  const isSettled = () =>
-    settled?.query === state.query && settled.count === state.count;
+  const isSameSearch = () =>
+    settled?.query === state.query && settled.scope === state.scope;
+
+  const isSettled = () => isSameSearch() && settled?.count === state.count;
 
   const settle = () => {
     timer = undefined;
 
-    const { count, query, ready } = state;
+    const { count, query, ready, scope } = state;
 
     if (!ready || query.length === 0 || isSettled()) {
       return;
     }
 
-    const trigger = settled?.query === query ? 'data_update' : 'input';
+    const trigger = isSameSearch() ? 'data_update' : 'input';
     const id = crypto.randomUUID();
 
-    settled = { count, id, query };
+    settled = { count, id, query, scope };
 
     const properties = {
       query: trimQuery(query),
@@ -111,12 +117,13 @@ export const useSearchAnalytics = ({
   count,
   query,
   ready,
+  scope,
 }: SearchState): SearchAnalytics => {
   const [analytics] = useState(createSearchAnalytics);
 
   useEffect(() => {
-    analytics.update({ count, query, ready });
-  }, [analytics, count, query, ready]);
+    analytics.update({ count, query, ready, scope });
+  }, [analytics, count, query, ready, scope]);
 
   useEffect(
     () => () => {

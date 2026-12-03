@@ -63,6 +63,7 @@ const App = () => {
     count: timetable.filteredEntities.length,
     query: urlState.query,
     ready: !timetable.isLoading && timetable.timetable !== null,
+    scope: urlState.view,
   });
 
   const selectEntity = (view: ViewMode, entity: NamedEntity) => {
