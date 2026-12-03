@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Env } from '@/env.js';
 
+const REVISION = 'a'.repeat(40);
+
+vi.mock('@/build-revision.js', () => ({ BUILD_REVISION: REVISION }));
+
 vi.mock('@/sources.js', () => ({
   loadTimetable: vi.fn(),
   loadTimetableList: vi.fn(() => {
@@ -13,6 +17,7 @@ vi.mock('@/sources.js', () => ({
 }));
 
 const { default: worker } = await import('@/index.js');
+const { appRevision } = await import('@/analytics.js');
 
 type Sent = {
   event: string;
@@ -83,9 +88,9 @@ describe('Worker analytics', () => {
 
     expect(exception?.properties).toMatchObject({
       $exception_list: [{ type: 'TypeError' }],
-      path: '/timetables',
       route: '/timetables',
     });
+    expect(exception?.properties).not.toHaveProperty('path');
     expect(JSON.stringify(exception)).not.toContain('secret upstream detail');
     expect(completed?.properties).toMatchObject({
       outcome: 'server_error',
@@ -104,8 +109,40 @@ describe('Worker analytics', () => {
         $geoip_disable: true,
         $lib: 'cloudflare-worker',
         $process_person_profile: false,
+        analytics_schema_version: 2,
+        app_revision: REVISION,
       });
     }
+  });
+
+  it('reports the route pattern, not the request path', async () => {
+    await worker.fetch(
+      new Request('https://timetables-api.finki-hub.com/timetables/987654321'),
+      env,
+      {
+        passThroughOnException: vi.fn(),
+        waitUntil: (promise: Promise<unknown>) => {
+          pending.push(promise);
+        },
+      } as never,
+    );
+    await Promise.all(pending.splice(0));
+
+    const exception = sent.find((item) => item.event === '$exception');
+
+    expect(exception?.properties).toMatchObject({ route: '/timetables/:id' });
+    expect(JSON.stringify(sent)).not.toContain('987654321');
+  });
+
+  it('only accepts a full commit SHA as the app revision', () => {
+    expect(appRevision(REVISION)).toBe(REVISION);
+    expect(appRevision('')).toBeUndefined();
+    expect(appRevision('abc123')).toBeUndefined();
+    expect(appRevision('A'.repeat(40))).toBeUndefined();
+    expect(
+      appRevision(`${REVISION}
+`),
+    ).toBeUndefined();
   });
 
   it('skips analytics for OPTIONS preflights', async () => {

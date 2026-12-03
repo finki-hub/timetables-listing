@@ -15,9 +15,9 @@ import { useMySchedule } from '@/hooks/use-my-schedule';
 import { useNow } from '@/hooks/use-now';
 import { useTimetable } from '@/hooks/use-timetable';
 import { useUrlState } from '@/hooks/use-url-state';
-import { captureEvent } from '@/lib/analytics';
 import { readLastSelection, writeLastSelection } from '@/lib/preferences';
 import { skopjeNow } from '@/lib/schedule';
+import { useSearchAnalytics } from '@/lib/search-analytics';
 
 import type { NamedEntity } from '../../api/src/types';
 
@@ -59,26 +59,12 @@ const App = () => {
     }
   }, [setUrlState]);
 
-  useEffect(() => {
-    const query = urlState.query.trim();
-    const count = timetable.filteredEntities.length;
-
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    if (query.length > 0) {
-      timer = setTimeout(() => {
-        // eslint-disable-next-line camelcase -- PostHog property names are snake_case.
-        captureEvent('catalog_search', { query, result_count: count });
-        if (count === 0) {
-          captureEvent('search_zero_results', { query });
-        }
-      }, 500);
-    }
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [urlState.query, timetable.filteredEntities.length]);
+  const searchAnalytics = useSearchAnalytics({
+    count: timetable.filteredEntities.length,
+    query: urlState.query,
+    ready: !timetable.isLoading && timetable.timetable !== null,
+    scope: urlState.view,
+  });
 
   const selectEntity = (view: ViewMode, entity: NamedEntity) => {
     const selection = { name: entity.name, view };
@@ -167,6 +153,7 @@ const App = () => {
               mySchedule={mySchedule}
               now={now}
               onSelectEntity={selectEntity}
+              searchAnalytics={searchAnalytics}
               setUrlState={setUrlState}
               timetable={timetable}
               urlState={urlState}

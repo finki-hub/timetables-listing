@@ -15,6 +15,14 @@ const config = [
   typescript,
   prettier,
   perfectionist,
+  {
+    languageOptions: {
+      globals: {
+        // Injected by vite.config.js.
+        __APP_REVISION__: 'readonly',
+      },
+    },
+  },
 ];
 
 export default config;

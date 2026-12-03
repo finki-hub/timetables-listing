@@ -49,7 +49,6 @@ const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
     // Only the error type and the route are reported, never the message.
     c.executionCtx.waitUntil(
       captureException(c.env, {
-        path: new URL(c.req.url).pathname,
         route: routePath(c),
         service: SERVICE_NAME,
         type: err.constructor.name,

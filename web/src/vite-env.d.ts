@@ -9,3 +9,6 @@ interface ImportMetaEnv {
   readonly VITE_POSTHOG_KEY?: string;
   readonly VITE_TIMETABLES_API_URL?: string;
 }
+
+// The deployed commit, injected by vite.config.js from GITHUB_SHA.
+declare const __APP_REVISION__: null | string;
