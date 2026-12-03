@@ -17,15 +17,16 @@ const MONITOR_TOKENS = [
   'better stack',
   'checkly',
   'freshping',
-  'health',
   'hetrixtools',
-  'monitor',
   'pingdom',
   'site24x7',
   'statuscake',
   'upptime',
   'uptime',
 ];
+// Generic words that also appear in real apps (an in-app browser of a health
+// app), so they only mark a monitor that does not look like a browser.
+const GENERIC_MONITOR_TOKENS = ['health', 'monitor'];
 const BOT_PATTERN = /bot\b|crawl|facebookexternalhit|slurp|spider/iu;
 const SERVER_TOKENS = [
   'aiohttp',
@@ -53,25 +54,27 @@ export const classifyClient = (
   const value = userAgent?.trim().toLowerCase() ?? '';
   if (value === '') return 'missing';
   if (MONITOR_TOKENS.some((token) => value.includes(token))) return 'monitor';
+  const browser = BROWSER_PATTERN.test(value);
+  if (!browser && GENERIC_MONITOR_TOKENS.some((token) => value.includes(token)))
+    return 'monitor';
   if (BOT_PATTERN.test(value)) return 'bot';
   if (
     NODE_PATTERN.test(value) ||
     SERVER_TOKENS.some((token) => value.includes(token))
   )
     return 'server';
-  if (BROWSER_PATTERN.test(value)) return 'browser';
-  return 'other';
+  return browser ? 'browser' : 'other';
 };
 
-// request_completed is left out for HEAD and OPTIONS requests, and for
-// successful polls by uptime monitors or callers that send no User-Agent,
+// request_completed is left out for successful HEAD and OPTIONS requests, and
+// for successful polls by uptime monitors or callers that send no User-Agent,
 // which would otherwise dominate the event volume. Failures are always sent.
 export const shouldCaptureRequest = (
   method: string,
   status: number,
   clientKind: ClientKind,
 ): boolean => {
-  if (method === 'HEAD' || method === 'OPTIONS') return false;
   if (status >= 400) return true;
+  if (method === 'HEAD' || method === 'OPTIONS') return false;
   return clientKind !== 'monitor' && clientKind !== 'missing';
 };

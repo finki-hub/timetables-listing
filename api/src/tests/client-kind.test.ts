@@ -42,6 +42,10 @@ describe('classifyClient', () => {
     ['my-health-probe', 'monitor'],
     ['internal-monitor/3', 'monitor'],
     [
+      'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36 MyHealthApp/1.2',
+      'browser',
+    ],
+    [
       'Mozilla/5.0 (compatible; Googlebot/2.1; +https://www.google.com/bot.html)',
       'bot',
     ],
@@ -78,7 +82,7 @@ describe('shouldCaptureRequest', () => {
     { expected: true, kind: 'monitor', method: 'GET', status: 502 },
     { expected: true, kind: 'missing', method: 'GET', status: 500 },
     { expected: false, kind: 'browser', method: 'HEAD', status: 200 },
-    { expected: false, kind: 'monitor', method: 'HEAD', status: 500 },
+    { expected: true, kind: 'monitor', method: 'HEAD', status: 500 },
     { expected: false, kind: 'browser', method: 'OPTIONS', status: 204 },
   ] as const)(
     '$method $status from $kind: $expected',
