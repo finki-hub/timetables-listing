@@ -1,3 +1,4 @@
+/* eslint-disable camelcase -- PostHog option and property names are snake_case. */
 import type { CaptureResult, PostHog } from 'posthog-js';
 
 const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com';
@@ -13,26 +14,26 @@ const posthogHost =
     ? configuredHost
     : DEFAULT_POSTHOG_HOST;
 
-type PendingEvent = {
-  event: string;
-  properties: Record<string, unknown> | undefined;
-  // Sent explicitly, so queued events keep the time they happened.
-  timestamp?: Date;
-};
+export const ANALYTICS_SCHEMA_VERSION = 2;
+export const MAX_QUERY_LENGTH = 64;
+const MAX_STRING_LENGTH = 64;
 
-// Properties posthog-js fills with page URLs. The search text lives in the URL
-// query string, which is sent separately as the `query` event property.
-const URL_PROPERTIES = new Set([
-  '$current_url',
-  '$initial_current_url',
-  '$initial_referrer',
-  '$prev_pageview_pathname',
-  '$referrer',
-  '$session_entry_referrer',
-  '$session_entry_url',
-]);
-
+const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/u;
+const REVISION = /^[\da-f]{40}$/u;
 const QUERY_OR_HASH = /[#?]/u;
+
+const SEARCH_TRIGGERS = new Set(['data_update', 'input']);
+const WEB_VITALS = ['CLS', 'FCP', 'INP', 'LCP'];
+
+type Properties = Record<string, unknown>;
+
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+const isShortString = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.length > 0 &&
+  value.length <= MAX_STRING_LENGTH;
 
 const stripQueryAndHash = (value: string): string => {
   const end = value.search(QUERY_OR_HASH);
@@ -40,39 +41,190 @@ const stripQueryAndHash = (value: string): string => {
   return end === -1 ? value : value.slice(0, end);
 };
 
-const stripUrlProperties = (properties: unknown) => {
-  if (typeof properties !== 'object' || properties === null) {
-    return;
+export const trimQuery = (query: string): string =>
+  query.trim().slice(0, MAX_QUERY_LENGTH);
+
+export const appRevision = (revision: unknown): string | undefined =>
+  typeof revision === 'string' && REVISION.test(revision)
+    ? revision
+    : undefined;
+
+const searchDimensions = (input: Properties): null | Properties => {
+  const query =
+    typeof input['query'] === 'string' ? trimQuery(input['query']) : '';
+  const trigger = input['trigger'];
+  const attempt = input['search_attempt_id'];
+
+  if (
+    typeof trigger !== 'string' ||
+    typeof attempt !== 'string' ||
+    query.length === 0 ||
+    !SEARCH_TRIGGERS.has(trigger) ||
+    !UUID.test(attempt) ||
+    !isCount(input['result_count'])
+  ) {
+    return null;
   }
 
-  const record = properties as Record<string, unknown>;
+  return {
+    query,
+    result_count: input['result_count'],
+    search_attempt_id: attempt,
+    trigger,
+  };
+};
 
-  for (const key of URL_PROPERTIES) {
-    const value = record[key];
+const resultClickDimensions = (input: Properties): null | Properties => {
+  if (!isCount(input['position']) || !isShortString(input['result_id'])) {
+    return null;
+  }
 
-    if (typeof value === 'string') {
-      record[key] = stripQueryAndHash(value);
+  const dimensions: Properties = {
+    position: input['position'],
+    result_id: input['result_id'],
+  };
+  const attempt = input['search_attempt_id'];
+
+  if (typeof attempt === 'string' && UUID.test(attempt)) {
+    dimensions['search_attempt_id'] = attempt;
+  }
+
+  return dimensions;
+};
+
+const webVitalsDimensions = (input: Properties): null | Properties => {
+  const dimensions: Properties = {};
+
+  // Only the metric values: the `_event` objects carry URLs and DOM targets.
+  for (const metric of WEB_VITALS) {
+    const key = `$web_vitals_${metric}_value`;
+    const value = input[key];
+
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+      dimensions[key] = value;
     }
+  }
+
+  return Object.keys(dimensions).length > 0 ? dimensions : null;
+};
+
+const eventDimensions = (
+  event: string,
+  input: Properties,
+): null | Properties => {
+  switch (event) {
+    case '$pageview':
+      return {};
+    case '$web_vitals':
+      return webVitalsDimensions(input);
+    case 'calendar_exported':
+      return isCount(input['count']) ? { count: input['count'] } : null;
+    case 'catalog_search':
+      return searchDimensions(input);
+    case 'result_clicked':
+      return resultClickDimensions(input);
+    case 'search_zero_results': {
+      const dimensions = searchDimensions(input);
+
+      return dimensions?.['result_count'] === 0 ? dimensions : null;
+    }
+    default:
+      return null;
   }
 };
 
-export const sanitizeEvent = (event: CaptureResult | null) => {
-  if (!event) {
-    return event;
+// SDK properties worth keeping. Everything else, such as the referrer, initial
+// person properties, the page title and the raw user agent, is dropped.
+const SDK_IDS = ['distinct_id', '$device_id', '$session_id', '$window_id'];
+const SDK_STRINGS = ['$browser', '$device_type', '$lib', '$lib_version', '$os'];
+const SDK_COUNTS = [
+  '$screen_height',
+  '$screen_width',
+  '$viewport_height',
+  '$viewport_width',
+];
+const SDK_URLS = ['$current_url', '$host', '$pathname'];
+
+const sdkProperties = (input: Properties): Properties => {
+  const properties: Properties = {};
+
+  for (const key of SDK_IDS) {
+    const value = input[key];
+
+    if (typeof value === 'string' && UUID.test(value)) {
+      properties[key] = value;
+    }
+  }
+  for (const key of SDK_STRINGS) {
+    if (isShortString(input[key])) {
+      properties[key] = input[key];
+    }
+  }
+  for (const key of SDK_COUNTS) {
+    if (isCount(input[key])) {
+      properties[key] = input[key];
+    }
+  }
+  for (const key of SDK_URLS) {
+    const value = input[key];
+
+    if (typeof value === 'string') {
+      properties[key] = stripQueryAndHash(value);
+    }
+  }
+  if (typeof input['token'] === 'string') {
+    properties['token'] = input['token'];
   }
 
-  // Initial URLs can also travel in person property updates.
-  for (const properties of [
-    event.properties,
-    event.properties['$set'],
-    event.properties['$set_once'],
-    event.$set,
-    event.$set_once,
-  ]) {
-    stripUrlProperties(properties);
+  return properties;
+};
+
+// Rebuilds every event from an allowlist, so new SDK defaults and person
+// property updates ($set, $set_once) never reach PostHog.
+export const sanitizeEvent = (
+  event: CaptureResult | null,
+  revision: unknown = __APP_REVISION__,
+): CaptureResult | null => {
+  if (!event || !UUID.test(event.uuid)) {
+    return null;
   }
 
-  return event;
+  const input = event.properties;
+  const dimensions = eventDimensions(event.event, input);
+
+  if (!dimensions) {
+    return null;
+  }
+
+  const buildRevision = appRevision(revision);
+  const properties: Properties = {
+    ...sdkProperties(input),
+    ...dimensions,
+    $geoip_disable: true,
+    $process_person_profile: false,
+    analytics_schema_version: ANALYTICS_SCHEMA_VERSION,
+    service: 'timetables-listing',
+    ...(buildRevision !== undefined && { app_revision: buildRevision }),
+  };
+  const timestamp =
+    event.timestamp instanceof Date &&
+    Number.isFinite(event.timestamp.getTime())
+      ? event.timestamp
+      : undefined;
+
+  return {
+    event: event.event,
+    properties,
+    ...(timestamp && { timestamp }),
+    uuid: event.uuid,
+  };
+};
+
+type PendingEvent = {
+  event: string;
+  properties: Properties | undefined;
+  // Sent explicitly, so queued events keep the time they happened.
+  timestamp?: Date;
 };
 
 const pendingEvents: PendingEvent[] = [];
@@ -94,37 +246,44 @@ const captureSafely = (
 
 const loadPostHog = async () => {
   try {
-    const { posthog } = await import('posthog-js');
+    const [{ posthog }] = await Promise.all([
+      import('posthog-js'),
+      // Bundled because external scripts are never loaded (see below).
+      import('posthog-js/dist/web-vitals'),
+    ]);
 
     posthog.init(posthogKey, {
-      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
       advanced_disable_feature_flags: true,
-      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
       advanced_disable_flags: true,
-      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
       api_host: posthogHost,
       autocapture: false,
-      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
-      before_send: sanitizeEvent,
-      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
+      before_send: (event) => sanitizeEvent(event),
       capture_dead_clicks: false,
-      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
-      capture_exceptions: true,
-      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
+      // Exception messages and stacks cannot be sanitized.
+      capture_exceptions: false,
       capture_heatmaps: false,
-      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
       capture_pageleave: false,
-      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
       capture_pageview: 'history_change',
-      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
+      capture_performance: {
+        network_timing: false,
+        web_vitals: true,
+        web_vitals_attribution: false,
+      },
+      disable_conversations: true,
+      disable_external_dependency_loading: true,
+      disable_product_tours: true,
       disable_session_recording: true,
-      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
       disable_surveys: true,
+      disable_web_experiments: true,
+      logs: { captureConsoleLogs: false },
+      metrics: { network: false },
       persistence: 'memory',
-      // eslint-disable-next-line camelcase -- PostHog option keys are snake_case.
       person_profiles: 'never',
+      rageclick: false,
+      respect_dnt: true,
+      save_campaign_params: false,
+      save_referrer: false,
     });
-    posthog.register({ service: 'timetables-listing' });
     sdk.client = posthog;
 
     for (const pending of pendingEvents.splice(0)) {
@@ -144,10 +303,7 @@ export const initAnalytics = (): void => {
   sdk.loading ??= loadPostHog();
 };
 
-export const captureEvent = (
-  event: string,
-  properties?: Record<string, unknown>,
-): void => {
+export const captureEvent = (event: string, properties?: Properties): void => {
   if (posthogKey.length === 0) {
     return;
   }

@@ -1,0 +1,24 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    uses: finki-hub/.github/.github/workflows/vitest.yaml@main
+    with:
+      working-directory: api
+      concurrency-group: vitest-${{ github.workflow }}-api-${{ github.ref }}
+
+  web:
+    uses: finki-hub/.github/.github/workflows/vitest.yaml@main
+    with:
+      working-directory: web
+      concurrency-group: vitest-${{ github.workflow }}-web-${{ github.ref }}

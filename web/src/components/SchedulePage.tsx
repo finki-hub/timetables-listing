@@ -9,6 +9,7 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { useMySchedule } from '@/hooks/use-my-schedule';
 import type { useTimetable } from '@/hooks/use-timetable';
 import type { UrlState, useUrlState } from '@/hooks/use-url-state';
+import type { SearchAnalytics } from '@/lib/search-analytics';
 import type { ViewMode } from '@/lib/types';
 
 import { LessonLegend } from '@/components/CardBlock';
@@ -19,7 +20,6 @@ import { TimetableControls } from '@/components/TimetableControls';
 import { TimetableGrid } from '@/components/TimetableGrid';
 import { Button } from '@/components/ui/button';
 import { VersionSelect } from '@/components/VersionSelect';
-import { captureEvent } from '@/lib/analytics';
 import {
   findConflicts,
   isWithinRange,
@@ -34,6 +34,7 @@ type SchedulePageProps = {
   mySchedule: ReturnType<typeof useMySchedule>;
   now: SkopjeNow;
   onSelectEntity: (view: ViewMode, entity: NamedEntity) => void;
+  searchAnalytics: SearchAnalytics;
   setUrlState: ReturnType<typeof useUrlState>[1];
   timetable: ReturnType<typeof useTimetable>;
   urlState: UrlState;
@@ -76,12 +77,17 @@ const buildShareUrl = (
 
 const ScheduleControls = ({
   onSelectEntity,
+  searchAnalytics,
   setUrlState,
   timetable,
   urlState,
 }: Pick<
   SchedulePageProps,
-  'onSelectEntity' | 'setUrlState' | 'timetable' | 'urlState'
+  | 'onSelectEntity'
+  | 'searchAnalytics'
+  | 'setUrlState'
+  | 'timetable'
+  | 'urlState'
 >) => {
   const activeEntityId = timetable.selectedEntity?.id ?? null;
   const activeVersionId = timetable.selectedVersion?.id ?? null;
@@ -114,11 +120,7 @@ const ScheduleControls = ({
           return;
         }
 
-        captureEvent(
-          'result_clicked',
-          // eslint-disable-next-line camelcase -- PostHog property names are snake_case.
-          { position, result_id: entityId },
-        );
+        searchAnalytics.captureResultClick(position, entityId);
         onSelectEntity(urlState.view, entity);
       }}
       onQueryChange={(query) => {
@@ -372,6 +374,7 @@ const SchedulePage = ({
   mySchedule,
   now,
   onSelectEntity,
+  searchAnalytics,
   setUrlState,
   timetable,
   urlState,
@@ -417,6 +420,7 @@ const SchedulePage = ({
     <>
       <ScheduleControls
         onSelectEntity={onSelectEntity}
+        searchAnalytics={searchAnalytics}
         setUrlState={setUrlState}
         timetable={timetable}
         urlState={urlState}

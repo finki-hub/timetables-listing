@@ -1,10 +1,13 @@
 import type { Env } from '@/env.js';
 
+import { BUILD_REVISION } from '@/build-revision.js';
+
+const ANALYTICS_SCHEMA_VERSION = 2;
+const REVISION = /^[a-f0-9]{40}$/u;
 const DISTINCT_ID = 'timetables-api-worker';
 const SEND_TIMEOUT_MS = 5_000;
 
 type ExceptionProperties = {
-  path: string;
   route: string;
   service: string;
   type: string;
@@ -26,6 +29,12 @@ type ZeroResultsProperties = {
   service: string;
 };
 
+// The deployed commit, when the build step recorded one.
+export const appRevision = (
+  revision: string | undefined,
+): string | undefined =>
+  revision !== undefined && REVISION.test(revision) ? revision : undefined;
+
 // Worker events are anonymous: no person profile and no GeoIP lookup.
 const sendEvent = async (
   env: Env,
@@ -35,6 +44,8 @@ const sendEvent = async (
   if (!env.POSTHOG_KEY || !env.POSTHOG_HOST) {
     return;
   }
+
+  const revision = appRevision(BUILD_REVISION);
 
   try {
     await fetch(`${env.POSTHOG_HOST}/i/v0/e/`, {
@@ -47,9 +58,11 @@ const sendEvent = async (
         properties: {
           ...properties,
           /* eslint-disable camelcase -- PostHog property names are snake_case. */
+          ...(revision !== undefined && { app_revision: revision }),
           $geoip_disable: true,
           $lib: 'cloudflare-worker',
           $process_person_profile: false,
+          analytics_schema_version: ANALYTICS_SCHEMA_VERSION,
           /* eslint-enable camelcase -- Re-enable after the PostHog properties. */
         },
       }),
@@ -67,10 +80,11 @@ export const captureQueryZeroResults = (
   { route, service }: ZeroResultsProperties,
 ): Promise<void> => sendEvent(env, 'query_zero_results', { route, service });
 
-// Only the error type and the route are sent, never the message.
+// Only the error type and the route are sent, never the message or the
+// request path, which the client controls.
 export const captureException = (
   env: Env,
-  { path, route, service, type }: ExceptionProperties,
+  { route, service, type }: ExceptionProperties,
 ): Promise<void> =>
   sendEvent(env, '$exception', {
     // Without a message or stack, group issues by error type and route.
@@ -80,7 +94,6 @@ export const captureException = (
     $exception_list: [
       { mechanism: { handled: false, synthetic: false }, type },
     ],
-    path,
     route,
     service,
   });
