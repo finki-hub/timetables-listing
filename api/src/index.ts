@@ -9,6 +9,7 @@ import {
   captureQueryZeroResults,
   captureRequestCompleted,
 } from '@/analytics.js';
+import { classifyClient, shouldCaptureRequest } from '@/client-kind.js';
 import { timetableIdParamSchema } from '@/schemas.js';
 import {
   loadTimetable,
@@ -49,6 +50,8 @@ const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
     // Only the error type and the route are reported, never the message.
     c.executionCtx.waitUntil(
       captureException(c.env, {
+        // eslint-disable-next-line camelcase -- PostHog property names are snake_case.
+        client_kind: classifyClient(c.req.header('user-agent')),
         route: routePath(c),
         service: SERVICE_NAME,
         type: err.constructor.name,
@@ -73,6 +76,12 @@ const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
     // Handler errors never reach this point as exceptions: Hono passes them to
     // onError, which sets a 500 response, so the status is read from c.res.
     const status = c.res.status;
+    const clientKind = classifyClient(c.req.header('user-agent'));
+
+    if (!shouldCaptureRequest(c.req.method, status, clientKind)) {
+      return;
+    }
+
     const cacheHit = c.get('cacheHit');
     const resultCount = c.get('resultCount');
 
@@ -80,6 +89,8 @@ const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
       captureRequestCompleted(c.env, {
         // eslint-disable-next-line camelcase -- PostHog property names are snake_case.
         cache_hit: cacheHit,
+        // eslint-disable-next-line camelcase -- PostHog property names are snake_case.
+        client_kind: clientKind,
         // eslint-disable-next-line camelcase -- PostHog property names are snake_case.
         duration_ms: Date.now() - start,
         method: c.req.method,

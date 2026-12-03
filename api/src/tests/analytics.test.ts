@@ -18,6 +18,11 @@ vi.mock('@/sources.js', () => ({
 
 const { default: worker } = await import('@/index.js');
 const { appRevision } = await import('@/analytics.js');
+const { loadTimetableList } = await import('@/sources.js');
+
+const CHROME =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+const UPTIME_KUMA = 'Uptime-Kuma/2.0.0';
 
 type Sent = {
   event: string;
@@ -33,9 +38,12 @@ const env = {
 const sent: Sent[] = [];
 const pending: Array<Promise<unknown>> = [];
 
-const request = async (method: string) => {
+const request = async (method: string, userAgent?: string) => {
   const response = await worker.fetch(
-    new Request('https://timetables-api.finki-hub.com/timetables', { method }),
+    new Request('https://timetables-api.finki-hub.com/timetables', {
+      headers: userAgent === undefined ? {} : { 'user-agent': userAgent },
+      method,
+    }),
     env,
     {
       passThroughOnException: vi.fn(),
@@ -150,5 +158,54 @@ describe('Worker analytics', () => {
 
     expect(response.status).toBe(204);
     expect(sent).toHaveLength(0);
+  });
+
+  it('skips successful monitor, missing User-Agent and HEAD requests', async () => {
+    // Four requests each load the listing once.
+    for (let index = 0; index < 4; index++) {
+      vi.mocked(loadTimetableList).mockResolvedValueOnce({
+        source: 'edupage',
+        timetables: [],
+      });
+    }
+
+    const statuses = [
+      await request('GET', UPTIME_KUMA),
+      await request('GET'),
+      await request('HEAD', CHROME),
+    ].map((response) => response.status);
+
+    expect(statuses).toEqual([200, 200, 200]);
+    expect(
+      sent.filter((item) => item.event === 'request_completed'),
+    ).toHaveLength(0);
+
+    await request('GET', CHROME);
+
+    expect(
+      sent.filter((item) => item.event === 'request_completed'),
+    ).toMatchObject([
+      { properties: { client_kind: 'browser', outcome: 'ok', status: 200 } },
+    ]);
+    expect(JSON.stringify(sent)).not.toContain('Chrome/140');
+  });
+
+  it.each([
+    ['monitor', UPTIME_KUMA],
+    ['missing', undefined],
+  ])('still reports failures from %s clients', async (kind, userAgent) => {
+    const response = await request('GET', userAgent);
+
+    expect(response.status).toBe(500);
+    expect(sent.map((item) => item.event)).toHaveLength(2);
+    expect(sent.map((item) => item.event)).toEqual(
+      expect.arrayContaining(['$exception', 'request_completed']),
+    );
+
+    for (const item of sent) {
+      expect(item.properties).toMatchObject({ client_kind: kind });
+    }
+
+    expect(JSON.stringify(sent)).not.toContain('Uptime-Kuma');
   });
 });

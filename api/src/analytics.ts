@@ -1,3 +1,4 @@
+import type { ClientKind } from '@/client-kind.js';
 import type { Env } from '@/env.js';
 
 import { BUILD_REVISION } from '@/build-revision.js';
@@ -8,6 +9,7 @@ const DISTINCT_ID = 'timetables-api-worker';
 const SEND_TIMEOUT_MS = 5_000;
 
 type ExceptionProperties = {
+  client_kind: ClientKind;
   route: string;
   service: string;
   type: string;
@@ -15,6 +17,7 @@ type ExceptionProperties = {
 
 type RequestCompletedProperties = {
   cache_hit?: boolean | undefined;
+  client_kind: ClientKind;
   duration_ms: number;
   method: string;
   outcome: 'client_error' | 'ok' | 'server_error';
@@ -84,7 +87,8 @@ export const captureQueryZeroResults = (
 // request path, which the client controls.
 export const captureException = (
   env: Env,
-  { route, service, type }: ExceptionProperties,
+  // eslint-disable-next-line camelcase -- PostHog property names are snake_case.
+  { client_kind, route, service, type }: ExceptionProperties,
 ): Promise<void> =>
   sendEvent(env, '$exception', {
     // Without a message or stack, group issues by error type and route.
@@ -94,6 +98,8 @@ export const captureException = (
     $exception_list: [
       { mechanism: { handled: false, synthetic: false }, type },
     ],
+    // eslint-disable-next-line camelcase -- PostHog property names are snake_case.
+    client_kind,
     route,
     service,
   });
