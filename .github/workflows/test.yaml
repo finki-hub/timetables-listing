@@ -36,4 +36,4 @@ jobs:
           node-version: 24
 
       - name: Test build scripts
-        run: node --test scripts/
+        run: node --test 'scripts/*.test.mjs'
