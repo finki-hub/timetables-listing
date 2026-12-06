@@ -15,6 +15,7 @@ import { useMySchedule } from '@/hooks/use-my-schedule';
 import { useNow } from '@/hooks/use-now';
 import { useTimetable } from '@/hooks/use-timetable';
 import { useUrlState } from '@/hooks/use-url-state';
+import { updateCanonicalUrl } from '@/lib/page-metadata';
 import { readLastSelection, writeLastSelection } from '@/lib/preferences';
 import { skopjeNow } from '@/lib/schedule';
 import { useSearchAnalytics } from '@/lib/search-analytics';
@@ -59,6 +60,10 @@ const App = () => {
     }
   }, [setUrlState]);
 
+  useEffect(() => {
+    updateCanonicalUrl(urlState.page, document);
+  }, [urlState.page]);
+
   const searchAnalytics = useSearchAnalytics({
     count: timetable.filteredEntities.length,
     query: urlState.query,
@@ -78,11 +83,16 @@ const App = () => {
     <div className="min-h-screen bg-background">
       <header className="border-b print:hidden">
         <div className="container mx-auto flex h-14 items-center gap-3">
-          <img
-            alt=""
-            className="h-9 w-9 shrink-0 object-contain"
-            src="/logo.png"
-          />
+          <a
+            className="shrink-0"
+            href="https://finki-hub.com"
+          >
+            <img
+              alt="ФИНКИ Хаб"
+              className="block h-9 w-9 object-contain"
+              src="/logo.png"
+            />
+          </a>
           <h1 className="min-w-0 flex-1 truncate text-base font-bold tracking-tight sm:text-lg">
             ФИНКИ Хаб / Распореди
           </h1>
