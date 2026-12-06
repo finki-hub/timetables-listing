@@ -424,7 +424,7 @@ const EmptySchedule = ({
       aria-hidden="true"
       className="mb-4 h-10 w-10 text-muted-foreground/40"
     />
-    <h3 className="text-lg font-semibold text-foreground">{title}</h3>
+    <h2 className="text-lg font-semibold text-foreground">{title}</h2>
     <p className="mt-1 max-w-sm px-4 text-sm text-muted-foreground">
       {description}
     </p>
