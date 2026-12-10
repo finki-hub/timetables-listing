@@ -370,6 +370,15 @@ const gridMode = ({
     : {};
 };
 
+// My schedule has no view tabs, so its panel is not a tabpanel.
+const panelTabAttributes = (isMyPage: boolean, view: ViewMode) =>
+  isMyPage
+    ? {}
+    : {
+        'aria-labelledby': `schedule-panel-tab-${view}`,
+        role: 'tabpanel',
+      };
+
 const SchedulePage = ({
   mySchedule,
   now,
@@ -476,12 +485,7 @@ const SchedulePage = ({
       <section
         className="min-w-0"
         id="schedule-panel"
-        {...(isMyPage
-          ? {}
-          : {
-              'aria-labelledby': `schedule-panel-tab-${urlState.view}`,
-              role: 'tabpanel',
-            })}
+        {...panelTabAttributes(isMyPage, urlState.view)}
       >
         {timetable.error ? null : (
           <TimetableGrid
