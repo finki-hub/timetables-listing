@@ -1,7 +1,6 @@
 import { dayNames } from '@/lib/constants';
 
 import type {
-  NamedEntity,
   Period,
   TimetableCard,
   TimetableListItem,
@@ -245,33 +244,6 @@ export const findConflicts = (cards: TimetableCard[]) => {
   }
 
   return conflicts;
-};
-
-export const findFreeRooms = ({
-  cards,
-  classrooms,
-  dayIndex,
-  endMinutes,
-  startMinutes,
-}: {
-  cards: TimetableCard[];
-  classrooms: NamedEntity[];
-  dayIndex: number;
-  endMinutes: number;
-  startMinutes: number;
-}) => {
-  const busyRoomIds = new Set(
-    cards
-      .filter(
-        (card) =>
-          card.dayIndex === dayIndex &&
-          toMinutes(card.startTime) < endMinutes &&
-          startMinutes < toMinutes(card.endTime),
-      )
-      .flatMap((card) => card.classrooms.map((room) => room.id)),
-  );
-
-  return classrooms.filter((room) => !busyRoomIds.has(room.id));
 };
 
 export const trimPeriods = (periods: Period[], cards: TimetableCard[]) => {

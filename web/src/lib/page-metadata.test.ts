@@ -11,9 +11,6 @@ describe('page metadata', () => {
     expect(getCanonicalUrl('sessions')).toBe(
       'https://timetables.finki-hub.com/?page=sessions',
     );
-    expect(getCanonicalUrl('rooms')).toBe(
-      'https://timetables.finki-hub.com/?page=rooms',
-    );
   });
 
   it('updates the canonical link and social URL together', () => {

@@ -172,7 +172,7 @@ export const loadTimetable = async (
 // visible (current) ones are refreshed on every run besides. A run stays
 // near 20 subrequests (EduPage and R2 calls), well inside the Workers
 // limit of 50.
-export const BACKFILL_PER_RUN = 2;
+const BACKFILL_PER_RUN = 2;
 
 // The scheduled refresh: archive the listing, every visible timetable and
 // a few of the timetables not archived yet.

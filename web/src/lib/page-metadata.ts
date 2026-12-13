@@ -1,10 +1,10 @@
 import type { AppPage } from '@/hooks/use-url-state';
 
-export const SITE_URL = 'https://timetables.finki-hub.com';
+const SITE_URL = 'https://timetables.finki-hub.com';
 
 // Pages with content of their own are indexed separately; personal and
 // per-entity views share the main page's canonical URL.
-const indexedPages = new Set<AppPage>(['rooms', 'sessions']);
+const indexedPages = new Set<AppPage>(['sessions']);
 
 export const getCanonicalUrl = (page: AppPage): string =>
   indexedPages.has(page) ? `${SITE_URL}/?page=${page}` : SITE_URL;
