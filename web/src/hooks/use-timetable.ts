@@ -3,7 +3,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ViewMode } from '@/lib/types';
 
 import { fetchTimetable, fetchTimetables } from '@/lib/api';
-import { courseOptions, lessonTitle, normalizeSearch } from '@/lib/schedule';
+import { splitCardDays } from '@/lib/planner';
+import {
+  courseOptions,
+  lessonTitle,
+  matchesSearch,
+  normalizeSearch,
+  type SearchOption,
+} from '@/lib/schedule';
 
 import type {
   NamedEntity,
@@ -42,7 +49,7 @@ const noop = () => {};
 const entitiesForView = (
   timetable: null | ParsedTimetable,
   view: ViewMode,
-): NamedEntity[] => {
+): SearchOption[] => {
   if (!timetable) {
     return [];
   }
@@ -234,7 +241,15 @@ const useTimetable = ({
   // Never present the previous version's lessons under the new heading.
   const changingVersion =
     state.timetable !== null && state.timetable.id !== selectedVersion?.id;
-  const timetable = changingVersion ? null : state.timetable;
+  const activeTimetable = changingVersion ? null : state.timetable;
+  const timetable = useMemo(
+    () =>
+      activeTimetable && {
+        ...activeTimetable,
+        ...splitCardDays(activeTimetable.cards),
+      },
+    [activeTimetable],
+  );
   const entities = useMemo(
     () => entitiesForView(timetable, view),
     [timetable, view],
@@ -244,11 +259,7 @@ const useTimetable = ({
     () =>
       normalizedQuery.length === 0
         ? entities
-        : entities.filter(
-            (entity) =>
-              normalizeSearch(entity.name).includes(normalizedQuery) ||
-              normalizeSearch(entity.short).includes(normalizedQuery),
-          ),
+        : entities.filter((entity) => matchesSearch(entity, normalizedQuery)),
     [entities, normalizedQuery],
   );
   // The preview stays put while the user searches. Only explicit

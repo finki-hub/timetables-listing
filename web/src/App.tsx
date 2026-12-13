@@ -50,7 +50,10 @@ const App = () => {
     view: urlState.view,
   });
   const activeVersionId = timetable.selectedVersion?.id ?? null;
-  const mySchedule = useMySchedule(activeVersionId);
+  const mySchedule = useMySchedule(
+    activeVersionId,
+    timetable.timetable?.occurrences,
+  );
   const now = skopjeNow(useNow());
 
   useEffect(() => {
@@ -70,17 +73,12 @@ const App = () => {
     scope: urlState.view,
   });
 
-  const selectEntity = (view: ViewMode, entity: NamedEntity) => {
+  const selectEntity = (view: ViewMode, entity: NamedEntity, query = '') => {
     const selection = { name: entity.name, view };
 
     writeLastSelection(selection);
     setPreferred(null);
-    setUrlState({
-      entityId: entity.id,
-      page: 'timetables',
-      query: view === urlState.view ? urlState.query : '',
-      view,
-    });
+    setUrlState({ entityId: entity.id, page: 'timetables', query, view });
   };
 
   return (

@@ -504,11 +504,13 @@ const shouldPreview = (element: HTMLElement, laneCount: number) =>
 // The slot keeps its original dimensions while the card inside it expands.
 const WeekSlot = ({
   children,
+  className,
   duration,
   periodCount,
   start,
 }: {
   children: ReactNode;
+  className: string;
   duration: number;
   periodCount: number;
   start: number;
@@ -522,6 +524,7 @@ const WeekSlot = ({
       className={cn(
         'week-slot pointer-events-none absolute w-full',
         growUp ? '[&>.week-lesson]:bottom-0' : '[&>.week-lesson]:top-0',
+        className,
       )}
       style={{
         [growUp ? 'bottom' : 'top']:
@@ -631,6 +634,11 @@ const TimetableGrid = ({
               />
             )),
           )}
+          {!isLoading && planner.view === null && cards.length === 0 ? (
+            <output className="col-start-2 -col-end-1 row-start-2 -row-end-1 z-10 place-self-center bg-background px-2 py-1 text-sm text-muted-foreground dark:bg-card print:hidden">
+              Нема термини.
+            </output>
+          ) : null}
           {!isLoading &&
             dayLaneLayouts.map((layout) => (
               <div
@@ -678,6 +686,12 @@ const TimetableGrid = ({
 
                     return (
                       <WeekSlot
+                        className={cn(
+                          isActive && 'z-20',
+                          !isActive &&
+                            lastActiveDesktopCardId === card.id &&
+                            'z-10',
+                        )}
                         duration={card.durationPeriods}
                         key={card.id}
                         periodCount={periods.length}
@@ -687,12 +701,7 @@ const TimetableGrid = ({
                           card={card}
                           className={cn(
                             'week-lesson pointer-events-auto absolute h-full min-h-0',
-                            isActive
-                              ? 'z-20 opacity-100 brightness-100'
-                              : 'week-event',
-                            !isActive &&
-                              lastActiveDesktopCardId === card.id &&
-                              'z-10',
+                            !isActive && 'week-event',
                             isDimmed && 'opacity-65',
                           )}
                           compact

@@ -31,7 +31,7 @@ import type { NamedEntity, TimetableCard } from '../../../api/src/types';
 type SchedulePageProps = {
   mySchedule: ReturnType<typeof useMySchedule>;
   now: SkopjeNow;
-  onSelectEntity: (view: ViewMode, entity: NamedEntity) => void;
+  onSelectEntity: (view: ViewMode, entity: NamedEntity, query?: string) => void;
   onVersionChange: (versionId: string) => void;
   searchAnalytics: SearchAnalytics;
   setUrlState: ReturnType<typeof useUrlState>[1];
@@ -283,6 +283,9 @@ const useLessonFilter = (source: TimetableCard[], scope: string) => {
     requested && matches.length > 0 && matches.length < source.length
       ? requested
       : null;
+  // Once the selection is no longer applicable, adding more lessons must
+  // not silently reactivate it.
+  if (choice.type !== filter) setChoice({ scope, type: filter });
 
   return {
     cards: filter ? matches : source,
@@ -369,7 +372,7 @@ const SchedulePage = ({
       timetable.filteredEntities.indexOf(entity),
       entity.id,
     );
-    onSelectEntity(urlState.view, entity);
+    onSelectEntity(urlState.view, entity, urlState.query);
   };
 
   useEffect(() => {

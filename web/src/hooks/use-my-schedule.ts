@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { expandSavedIds } from '@/lib/planner';
+
 type StoredSchedule = Record<string, string[]>;
 
 const STORAGE_KEY = 'my-schedule';
@@ -34,7 +36,10 @@ const writeStored = (schedule: StoredSchedule) => {
   }
 };
 
-const useMySchedule = (versionId: null | string) => {
+const useMySchedule = (
+  versionId: null | string,
+  occurrences?: ReadonlyMap<string, string[]>,
+) => {
   const [stored, setStored] = useState<StoredSchedule>(
     () => readStored() ?? {},
   );
@@ -73,19 +78,26 @@ const useMySchedule = (versionId: null | string) => {
       const current = readStored() ?? latestRef.current;
       const next = {
         ...current,
-        [versionId]: change(current[versionId] ?? []),
+        [versionId]: change(
+          expandSavedIds(current[versionId] ?? [], occurrences),
+        ),
       };
 
       latestRef.current = next;
       writeStored(next);
       setStored(next);
     },
-    [versionId],
+    [occurrences, versionId],
   );
 
   const savedIds = useMemo(
-    () => new Set(versionId === null ? [] : (stored[versionId] ?? [])),
-    [stored, versionId],
+    () =>
+      new Set(
+        versionId === null
+          ? []
+          : expandSavedIds(stored[versionId] ?? [], occurrences),
+      ),
+    [occurrences, stored, versionId],
   );
 
   const toggle = useCallback(

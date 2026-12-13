@@ -223,10 +223,22 @@ export const getNowNext = (cards: TimetableCard[], now: SkopjeNow): NowNext => {
   return { current, next };
 };
 
+const invalidWeekFlag = /[^01]/u;
+
+// Only rule out a conflict for comparable week masks. Missing or
+// unrecognised data should not hide a potential clash.
+const shareWeek = (left: string, right: string) =>
+  left.length !== right.length ||
+  !left.includes('1') ||
+  !right.includes('1') ||
+  invalidWeekFlag.test(left + right) ||
+  Array.from(left).some((flag, i) => flag === '1' && right[i] === '1');
+
 export const lessonsOverlap = (left: TimetableCard, right: TimetableCard) =>
   left.dayIndex === right.dayIndex &&
   toMinutes(left.startTime) < toMinutes(right.endTime) &&
-  toMinutes(right.startTime) < toMinutes(left.endTime);
+  toMinutes(right.startTime) < toMinutes(left.endTime) &&
+  shareWeek(left.weeks, right.weeks);
 
 export const findConflicts = (cards: TimetableCard[]) => {
   const conflicts = new Set<string>();
@@ -250,21 +262,35 @@ export const findConflicts = (cards: TimetableCard[]) => {
 export const lessonTitle = (name: string) =>
   name.replace(lessonTypePattern, '').trim() || name;
 
+export type SearchOption = NamedEntity & { aliases?: string[] };
+
+export const matchesSearch = (entity: SearchOption, normalizedQuery: string) =>
+  [entity.name, entity.short, ...(entity.aliases ?? [])].some((text) =>
+    normalizeSearch(text).includes(normalizedQuery),
+  );
+
 // Keep a real EduPage ID for links. Several IDs can describe the same
 // course, with different suffixes for lectures and exercises.
 export const courseOptions = (subjects: NamedEntity[]) => {
-  const courses = new Map<string, NamedEntity>();
+  const courses: SearchOption[] = [];
+  const aliasesByName = new Map<string, string[]>();
   for (const subject of subjects) {
     const name = lessonTitle(subject.name);
-    if (!courses.has(name)) {
-      courses.set(name, {
-        ...subject,
-        name,
-        short: lessonTitle(subject.short),
-      });
+    const aliases = aliasesByName.get(name);
+    if (aliases) {
+      aliases.push(subject.short);
+      continue;
     }
+    const course = {
+      ...subject,
+      aliases: [subject.short],
+      name,
+      short: lessonTitle(subject.short),
+    };
+    aliasesByName.set(name, course.aliases);
+    courses.push(course);
   }
-  return courses.values().toArray();
+  return courses;
 };
 
 export const lessonType = (subjectName: string): LessonType | null => {

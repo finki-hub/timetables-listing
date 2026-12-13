@@ -6,6 +6,7 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 
 import type { ViewMode } from '@/lib/types';
@@ -27,6 +28,15 @@ type EntityComboboxProps = {
   selectedEntity: NamedEntity | null;
   view: ViewMode;
 };
+
+const desktop = matchMedia('(min-width: 64rem)');
+const subscribeToLayout = (notify: () => void) => {
+  desktop.addEventListener('change', notify);
+  return () => {
+    desktop.removeEventListener('change', notify);
+  };
+};
+const isDesktop = () => desktop.matches;
 
 const useSearchShortcut = () => {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -137,6 +147,7 @@ const EntityCombobox = ({
   const inputRef = useSearchShortcut();
   const listRef = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState(false);
+  const listVisible = useSyncExternalStore(subscribeToLayout, isDesktop);
   const [highlight, setHighlight] = useState<null | string>(null);
   const sections =
     view === 'class'
@@ -197,7 +208,7 @@ const EntityCombobox = ({
           }
           aria-autocomplete="list"
           aria-controls={id}
-          aria-expanded={focused}
+          aria-expanded={listVisible || focused}
           aria-keyshortcuts="/"
           aria-label={label}
           autoComplete="off"

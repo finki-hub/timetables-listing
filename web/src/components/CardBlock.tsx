@@ -123,7 +123,7 @@ const LessonFilter = ({
       value={filter ?? 'all'}
     >
       <SelectTrigger
-        aria-label={label}
+        aria-label="Вид на настава"
         className={cn(
           'size-9 shrink-0 justify-center gap-2 p-0 text-sm font-medium hover:border-primary/50 max-xl:[&>svg:last-child]:hidden xl:w-44 xl:justify-between xl:px-3 xl:[&>span]:flex-1 xl:[&>span]:text-left',
           selected && 'border-primary/40 bg-primary/10 text-primary',
