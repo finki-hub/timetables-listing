@@ -1,11 +1,12 @@
-import type { HTMLAttributes } from 'react';
-
 import { cn } from '@/lib/utils';
 
-const Skeleton = ({ className, ...props }: HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn('animate-pulse rounded-md bg-muted', className)}
-    {...props}
+const Skeleton = ({ className }: { className: string }) => (
+  <span
+    aria-hidden="true"
+    className={cn(
+      'skeleton block shrink-0 rounded bg-foreground/10',
+      className,
+    )}
   />
 );
 

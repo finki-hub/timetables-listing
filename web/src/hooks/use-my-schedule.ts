@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { expandSavedIds } from '@/lib/planner';
+
 type StoredSchedule = Record<string, string[]>;
 
 const STORAGE_KEY = 'my-schedule';
@@ -34,7 +36,10 @@ const writeStored = (schedule: StoredSchedule) => {
   }
 };
 
-const useMySchedule = (versionId: null | string) => {
+const useMySchedule = (
+  versionId: null | string,
+  occurrences?: ReadonlyMap<string, string[]>,
+) => {
   const [stored, setStored] = useState<StoredSchedule>(
     () => readStored() ?? {},
   );
@@ -73,19 +78,26 @@ const useMySchedule = (versionId: null | string) => {
       const current = readStored() ?? latestRef.current;
       const next = {
         ...current,
-        [versionId]: change(current[versionId] ?? []),
+        [versionId]: change(
+          expandSavedIds(current[versionId] ?? [], occurrences),
+        ),
       };
 
       latestRef.current = next;
       writeStored(next);
       setStored(next);
     },
-    [versionId],
+    [occurrences, versionId],
   );
 
   const savedIds = useMemo(
-    () => new Set(versionId === null ? [] : (stored[versionId] ?? [])),
-    [stored, versionId],
+    () =>
+      new Set(
+        versionId === null
+          ? []
+          : expandSavedIds(stored[versionId] ?? [], occurrences),
+      ),
+    [occurrences, stored, versionId],
   );
 
   const toggle = useCallback(
@@ -99,15 +111,9 @@ const useMySchedule = (versionId: null | string) => {
     [update],
   );
 
-  // Returns how many of the cards were not saved yet.
-  const addMany = useCallback(
-    (cardIds: string[]) => {
-      update((ids) => [...new Set([...ids, ...cardIds])]);
-
-      return cardIds.filter((id) => !savedIds.has(id)).length;
-    },
-    [savedIds, update],
-  );
+  const restore = (cardIds: string[]) => {
+    update((ids) => [...new Set([...ids, ...cardIds])]);
+  };
 
   const clear = useCallback(() => {
     update(() => []);
@@ -123,7 +129,7 @@ const useMySchedule = (versionId: null | string) => {
     [stored, versionId],
   );
 
-  return { addMany, clear, otherVersionCounts, savedIds, toggle };
+  return { clear, otherVersionCounts, restore, savedIds, toggle };
 };
 
 export { useMySchedule };

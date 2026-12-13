@@ -3,7 +3,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ViewMode } from '@/lib/types';
 
 import { fetchTimetable, fetchTimetables } from '@/lib/api';
-import { normalizeSearch } from '@/lib/schedule';
+import { splitCardDays } from '@/lib/planner';
+import {
+  courseOptions,
+  lessonTitle,
+  matchesSearch,
+  normalizeSearch,
+  type SearchOption,
+} from '@/lib/schedule';
 
 import type {
   NamedEntity,
@@ -42,7 +49,7 @@ const noop = () => {};
 const entitiesForView = (
   timetable: null | ParsedTimetable,
   view: ViewMode,
-): NamedEntity[] => {
+): SearchOption[] => {
   if (!timetable) {
     return [];
   }
@@ -52,27 +59,55 @@ const entitiesForView = (
   if (view === 'classroom') {
     return timetable.classrooms;
   }
-  return view === 'subject' ? timetable.subjects : timetable.classes;
+  return view === 'subject'
+    ? courseOptions(timetable.subjects)
+    : timetable.classes;
 };
 
 const cardsForEntity = (
   cards: TimetableCard[],
   view: ViewMode,
-  entityId: string,
+  selected: NamedEntity,
 ) =>
   cards.filter((card) => {
     if (view === 'class') {
-      return card.classes.some((entity) => entity.id === entityId);
+      return card.classes.some((entity) => entity.id === selected.id);
     }
 
     if (view === 'teacher') {
-      return card.teachers.some((entity) => entity.id === entityId);
+      return card.teachers.some((entity) => entity.id === selected.id);
     }
 
     return view === 'subject'
-      ? card.subject.id === entityId
-      : card.classrooms.some((entity) => entity.id === entityId);
+      ? lessonTitle(card.subject.name) === selected.name
+      : card.classrooms.some((entity) => entity.id === selected.id);
   });
+
+const resolveEntity = ({
+  entities,
+  entityId,
+  preferredName,
+  timetable,
+  view,
+}: {
+  entities: NamedEntity[];
+  entityId: null | string;
+  preferredName: null | string;
+  timetable: ParsedTimetable;
+  view: ViewMode;
+}) => {
+  if (view === 'subject') {
+    const subject = timetable.subjects.find(({ id }) => id === entityId);
+    const name = subject?.name ?? preferredName;
+    return name
+      ? entities.find((course) => course.name === lessonTitle(name))
+      : undefined;
+  }
+  return (
+    entities.find((entity) => entity.id === entityId) ??
+    entities.find((entity) => entity.name === preferredName)
+  );
+};
 
 const defaultTimetable = (timetables: TimetableListItem[]) =>
   timetables.find((timetable) => !timetable.hidden) ?? timetables.at(0) ?? null;
@@ -202,7 +237,19 @@ const useTimetable = ({
     };
   }, [selectedVersion, timetableAttempt]);
 
-  const timetable = state.timetable;
+  // The selected version changes one render before the fetch effect runs.
+  // Never present the previous version's lessons under the new heading.
+  const changingVersion =
+    state.timetable !== null && state.timetable.id !== selectedVersion?.id;
+  const activeTimetable = changingVersion ? null : state.timetable;
+  const timetable = useMemo(
+    () =>
+      activeTimetable && {
+        ...activeTimetable,
+        ...splitCardDays(activeTimetable.cards),
+      },
+    [activeTimetable],
+  );
   const entities = useMemo(
     () => entitiesForView(timetable, view),
     [timetable, view],
@@ -212,25 +259,35 @@ const useTimetable = ({
     () =>
       normalizedQuery.length === 0
         ? entities
-        : entities.filter(
-            (entity) =>
-              normalizeSearch(entity.name).includes(normalizedQuery) ||
-              normalizeSearch(entity.short).includes(normalizedQuery),
-          ),
+        : entities.filter((entity) => matchesSearch(entity, normalizedQuery)),
     [entities, normalizedQuery],
   );
-  const explicitEntity =
-    entities.find((entity) => entity.id === entityId) ?? null;
-  const preferredEntity =
-    entities.find((entity) => entity.name === preferredEntityName) ?? null;
-  // Never pick an entity the user did not choose: an arbitrary first entry,
-  // or the top search match changing on every keystroke, reads as a choice.
-  const selectedEntity = explicitEntity ?? preferredEntity;
+  // The preview stays put while the user searches. Only explicit
+  // selections are written to the user's preferences.
+  const selectedEntity = useMemo(
+    () =>
+      timetable
+        ? (resolveEntity({
+            entities,
+            entityId,
+            preferredName: preferredEntityName,
+            timetable,
+            view,
+          }) ??
+          entities.find(
+            (entity) =>
+              cardsForEntity(timetable.cards, view, entity).length > 0,
+          ) ??
+          entities[0] ??
+          null)
+        : null,
+    [entities, entityId, preferredEntityName, timetable, view],
+  );
   const visibleCards = useMemo(
     () =>
       timetable === null || selectedEntity === null
         ? []
-        : cardsForEntity(timetable.cards, view, selectedEntity.id),
+        : cardsForEntity(timetable.cards, view, selectedEntity),
     [selectedEntity, timetable, view],
   );
 
@@ -247,7 +304,9 @@ const useTimetable = ({
     entities,
     error: state.error,
     filteredEntities,
-    isLoading: state.isListLoading || state.isTimetableLoading,
+    isListLoading: state.isListLoading,
+    isLoading:
+      state.isListLoading || state.isTimetableLoading || changingVersion,
     retry,
     selectedEntity,
     selectedVersion,

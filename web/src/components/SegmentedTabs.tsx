@@ -14,6 +14,7 @@ type SegmentedTabsProps<Value extends string> = {
   onChange: (value: Value) => void;
   panelId: string;
   tabs: Array<SegmentedTab<Value>>;
+  variant?: 'navigation' | 'segmented';
 };
 
 const targetIndex = (key: string, index: number, count: number) => {
@@ -56,47 +57,59 @@ const SegmentedTabs = <Value extends string>({
   onChange,
   panelId,
   tabs,
-}: SegmentedTabsProps<Value>) => (
-  <div
-    aria-label={ariaLabel}
-    className="flex max-w-full gap-0.5 overflow-x-auto rounded-lg bg-muted p-1 sm:inline-flex"
-    role="tablist"
-  >
-    {tabs.map((tab, index) => {
-      const isActive = activeValue === tab.value;
+  variant = 'segmented',
+}: SegmentedTabsProps<Value>) => {
+  const navigation = variant === 'navigation';
 
-      return (
-        <button
-          aria-controls={panelId}
-          aria-selected={isActive}
-          className={cn(
-            'inline-flex min-h-9 flex-1 items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none',
-            isActive
-              ? 'bg-card text-primary shadow-sm'
-              : 'text-muted-foreground hover:text-foreground',
-          )}
-          id={`${panelId}-tab-${tab.value}`}
-          key={tab.value}
-          onClick={() => {
-            onChange(tab.value);
-          }}
-          onKeyDown={(event) => {
-            moveTabFocus(event, index);
-          }}
-          role="tab"
-          tabIndex={isActive ? 0 : -1}
-          type="button"
-        >
-          {tab.label}
-          {tab.badge !== undefined && tab.badge > 0 ? (
-            <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 text-xs font-semibold tabular-nums text-primary">
-              {tab.badge}
-            </span>
-          ) : null}
-        </button>
-      );
-    })}
-  </div>
-);
+  return (
+    <div
+      aria-label={ariaLabel}
+      className={cn(
+        'grid min-w-0',
+        navigation
+          ? 'grid-cols-[1fr_auto_1fr] items-center gap-2 sm:flex sm:gap-10'
+          : 'view-tabs rounded-md border-4 border-transparent bg-background text-foreground/70 outline-1 -outline-offset-1 outline-input before:bg-primary/8 dark:before:bg-primary/12 print:hidden',
+      )}
+      role="tablist"
+    >
+      {tabs.map((tab, index) => {
+        const isActive = activeValue === tab.value;
+
+        return (
+          <button
+            aria-controls={panelId}
+            aria-selected={isActive}
+            className={cn(
+              'inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap font-medium transition-[background-color,color,box-shadow,border-color] duration-100 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
+              navigation
+                ? 'relative h-10 border-b-2 border-transparent pt-0.5 text-[13px] aria-selected:border-primary aria-selected:text-primary sm:text-sm md:h-14'
+                : 'h-8 rounded-md text-[11px] aria-selected:text-primary min-[375px]:text-xs sm:text-sm lg:text-[11px] xl:text-xs 2xl:text-[13px]',
+              navigation && !isActive && 'text-muted-foreground',
+              !isActive && 'hover:text-foreground',
+            )}
+            id={`${panelId}-tab-${tab.value}`}
+            key={tab.value}
+            onClick={() => {
+              onChange(tab.value);
+            }}
+            onKeyDown={(event) => {
+              moveTabFocus(event, index);
+            }}
+            role="tab"
+            tabIndex={isActive ? 0 : -1}
+            type="button"
+          >
+            {tab.label}
+            {tab.badge !== undefined && tab.badge > 0 ? (
+              <span className="rounded-full bg-primary/10 px-1.5 text-xs tabular-nums text-primary sm:absolute sm:left-full sm:ml-1">
+                {tab.badge}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+};
 
 export { SegmentedTabs };

@@ -1,12 +1,21 @@
 import {
-  BookmarkPlusIcon,
-  CalendarPlusIcon,
   CheckIcon,
+  DownloadIcon,
+  EllipsisIcon,
   LinkIcon,
+  ListIcon,
   PrinterIcon,
+  TableIcon,
   Trash2Icon,
+  XIcon,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { Button } from '@/components/ui/button';
 import { captureEvent } from '@/lib/analytics';
@@ -16,43 +25,135 @@ import type { TimetableCard } from '../../../api/src/types';
 
 type ContextBarProps = {
   cards: TimetableCard[];
-  onAddAll?: () => number;
+  isLoading: boolean;
+  listView: boolean;
   onClear?: () => void;
+  onListViewChange: (value: boolean) => void;
   range: DateRange | null;
   shareUrl?: string;
-  subtitle: string;
   title: string;
   versionId: null | string;
 };
 
 const COPIED_MS = 2_000;
-const ADDED_MS = 2_500;
 const REVOKE_DELAY_MS = 1_000;
 
 const copyLabels = {
   copied: 'Копирано',
-  failed: 'Не успеа',
+  failed: 'Сокриј врска',
   idle: 'Сподели',
 } as const;
+
+const useActionMenu = () => {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const close = useCallback(() => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return () => {};
+    // Moving to another control should leave focus there.
+    const dismissOutside = (event: FocusEvent | PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !containerRef.current?.contains(event.target)
+      ) {
+        setOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    document.addEventListener('focusin', dismissOutside);
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('focusin', dismissOutside);
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [close, open]);
+
+  return { close, containerRef, open, setOpen, triggerRef };
+};
+
+const MoreActions = ({
+  children,
+  copied,
+  disabled,
+  menu,
+}: {
+  children: ReactNode;
+  copied: boolean;
+  disabled: boolean;
+  menu: ReturnType<typeof useActionMenu>;
+}) => {
+  const { containerRef, open, setOpen, triggerRef } = menu;
+  return (
+    <div
+      className="relative"
+      ref={containerRef}
+    >
+      <button
+        aria-expanded={open}
+        aria-label="Повеќе опции"
+        className="grid size-9 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-expanded:bg-muted disabled:pointer-events-none disabled:opacity-50"
+        disabled={disabled}
+        onClick={() => {
+          setOpen(!open);
+        }}
+        ref={triggerRef}
+        title="Повеќе опции"
+        type="button"
+      >
+        <EllipsisIcon
+          aria-hidden="true"
+          className="size-5"
+        />
+      </button>
+      {copied ? (
+        <output className="absolute right-0 top-full z-40 rounded-md border bg-popover px-3 py-2 text-sm shadow-sm">
+          {copyLabels.copied}
+        </output>
+      ) : null}
+      <div
+        className="action-menu absolute right-0 top-full z-40 mt-1 w-52 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
+        inert={!open}
+      >
+        {children}
+      </div>
+    </div>
+  );
+};
 
 const ActionButton = ({
   children,
   disabled,
   onClick,
+  onClose,
   title,
 }: {
   children: ReactNode;
   disabled?: boolean;
   onClick: () => void;
+  onClose: () => void;
   title?: string;
 }) => (
   <Button
+    className="h-10 w-full justify-start text-sm hover:bg-muted hover:text-foreground"
     disabled={disabled}
-    onClick={onClick}
+    onClick={() => {
+      onClose();
+      onClick();
+    }}
     size="sm"
     title={title}
     type="button"
-    variant="outline"
+    variant="ghost"
   >
     {children}
   </Button>
@@ -75,43 +176,149 @@ const downloadCalendar = (content: string, name: string) => {
   }, REVOKE_DELAY_MS);
 };
 
-const addedText = (count: null | number) => {
-  if (count === null) {
-    return 'Додај во мој';
-  }
+const ShareLink = ({
+  onClose,
+  shareUrl,
+}: {
+  onClose: () => void;
+  shareUrl: string;
+}) => (
+  <div className="absolute right-0 top-full z-30 mt-1 flex w-[min(26rem,85vw)] flex-wrap items-center gap-3 rounded-lg border bg-card p-3 text-sm shadow-lg print:hidden">
+    <label className="flex min-w-0 flex-1 items-center gap-2">
+      <span>Копирај ја врската</span>
+      <input
+        className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2"
+        onFocus={(event) => {
+          event.target.select();
+        }}
+        readOnly
+        value={shareUrl}
+      />
+    </label>
+    <button
+      aria-label="Сокриј врска"
+      className="grid size-8 place-items-center rounded-md hover:bg-muted"
+      onClick={onClose}
+      type="button"
+    >
+      <XIcon
+        aria-hidden="true"
+        className="size-4"
+      />
+    </button>
+  </div>
+);
 
-  return count === 0 ? 'Веќе се додадени' : `Додадени ${String(count)}`;
+const LayoutControl = ({
+  listView,
+  onChange,
+}: {
+  listView: boolean;
+  onChange: (value: boolean) => void;
+}) => (
+  <div className="layout-switch grid grid-cols-2 gap-0.5 rounded-md bg-muted p-0.5">
+    <button
+      aria-label="Табела"
+      aria-pressed={!listView}
+      className="flex h-8 items-center justify-center gap-1.5 rounded-sm px-2 text-xs font-medium text-muted-foreground transition-[background-color,color,box-shadow] duration-100 hover:text-foreground aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-xs"
+      onClick={() => {
+        onChange(false);
+      }}
+      title="Табела"
+      type="button"
+    >
+      <TableIcon
+        aria-hidden="true"
+        className="size-4"
+      />
+      <span className="hidden xl:inline">Табела</span>
+    </button>
+    <button
+      aria-label="Листа"
+      aria-pressed={listView}
+      className="flex h-8 items-center justify-center gap-1.5 rounded-sm px-2 text-xs font-medium text-muted-foreground transition-[background-color,color,box-shadow] duration-100 hover:text-foreground aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-xs"
+      onClick={() => {
+        onChange(true);
+      }}
+      title="Листа"
+      type="button"
+    >
+      <ListIcon
+        aria-hidden="true"
+        className="size-4"
+      />
+      <span className="hidden xl:inline">Листа</span>
+    </button>
+  </div>
+);
+
+const ExportButton = ({
+  cards,
+  onClose,
+  range,
+  title,
+  versionId,
+}: Pick<ContextBarProps, 'cards' | 'range' | 'title' | 'versionId'> & {
+  onClose: () => void;
+}) => {
+  const canExport = range !== null && versionId !== null && cards.length > 0;
+  return (
+    <ActionButton
+      disabled={!canExport}
+      onClick={() => {
+        if (range === null || versionId === null) {
+          return;
+        }
+
+        downloadCalendar(
+          buildCalendar({
+            cards,
+            name: title,
+            // eslint-disable-next-line unicorn/prefer-temporal -- Temporal is not available in every supported browser.
+            now: new Date(),
+            range,
+            versionId,
+          }),
+          title,
+        );
+        captureEvent('calendar_exported', { count: cards.length });
+      }}
+      onClose={onClose}
+      title={
+        range === null ? 'Оваа верзија нема датумски опсег' : 'Преземи календар'
+      }
+    >
+      <DownloadIcon
+        aria-hidden="true"
+        className="size-4"
+      />
+      Преземи календар
+    </ActionButton>
+  );
 };
 
 const ContextBar = ({
   cards,
-  onAddAll,
+  isLoading,
+  listView,
   onClear,
+  onListViewChange,
   range,
   shareUrl,
-  subtitle,
   title,
   versionId,
 }: ContextBarProps) => {
+  const menu = useActionMenu();
   const [copyState, setCopyState] = useState<'copied' | 'failed' | 'idle'>(
     'idle',
   );
-  const [addedCount, setAddedCount] = useState<null | number>(null);
-  const addedTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(
-    () => () => {
-      clearTimeout(addedTimerRef.current);
-    },
-    [],
-  );
-  const canExport = range !== null && versionId !== null && cards.length > 0;
   const copyLink = async (url: string) => {
     try {
       await navigator.clipboard.writeText(url);
       setCopyState('copied');
     } catch {
       setCopyState('failed');
+      return;
     }
     setTimeout(() => {
       setCopyState('idle');
@@ -136,117 +343,91 @@ const ContextBar = ({
     }
     await copyLink(url);
   };
-  const addAll = (handler: () => number) => {
-    setAddedCount(handler());
-    clearTimeout(addedTimerRef.current);
-    addedTimerRef.current = setTimeout(() => {
-      setAddedCount(null);
-    }, ADDED_MS);
-  };
-
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
-        <h2 className="truncate text-xl font-bold">{title}</h2>
-        <p className="text-sm text-muted-foreground">{subtitle}</p>
-      </div>
-      <div className="flex flex-wrap gap-2 print:hidden">
-        {onAddAll ? (
-          <ActionButton
-            disabled={cards.length === 0}
-            onClick={() => {
-              addAll(onAddAll);
-            }}
-          >
-            {addedCount === null ? (
-              <BookmarkPlusIcon
-                aria-hidden="true"
-                className="size-3.5"
-              />
-            ) : (
-              <CheckIcon
-                aria-hidden="true"
-                className="size-3.5"
-              />
-            )}
-            <span aria-live="polite">{addedText(addedCount)}</span>
-          </ActionButton>
-        ) : null}
-        <ActionButton
-          disabled={!canExport}
-          onClick={() => {
-            if (range === null || versionId === null) {
-              return;
-            }
-
-            downloadCalendar(
-              buildCalendar({
-                cards,
-                name: title,
-                // eslint-disable-next-line unicorn/prefer-temporal -- Temporal is not available in every supported browser.
-                now: new Date(),
-                range,
-                versionId,
-              }),
-              title,
-            );
-            captureEvent('calendar_exported', { count: cards.length });
-          }}
-          title={
-            range === null ? 'Оваа верзија нема датумски опсег' : undefined
-          }
-        >
-          <CalendarPlusIcon
-            aria-hidden="true"
-            className="size-3.5"
-          />
-          Календар
-        </ActionButton>
+    <div className="relative flex shrink-0 items-center gap-2 print:hidden">
+      <LayoutControl
+        listView={listView}
+        onChange={onListViewChange}
+      />
+      <MoreActions
+        copied={copyState === 'copied'}
+        disabled={isLoading}
+        menu={menu}
+      >
+        <ExportButton
+          cards={cards}
+          onClose={menu.close}
+          range={range}
+          title={title}
+          versionId={versionId}
+        />
         <ActionButton
           disabled={cards.length === 0}
           onClick={() => {
             print();
           }}
+          onClose={menu.close}
+          title="Печати"
         >
           <PrinterIcon
             aria-hidden="true"
-            className="size-3.5"
+            className="size-4"
           />
           Печати
         </ActionButton>
         {shareUrl ? (
           <ActionButton
             onClick={() => {
-              void share(shareUrl);
+              if (copyState === 'failed') {
+                setCopyState('idle');
+              } else {
+                void share(shareUrl);
+              }
             }}
+            onClose={menu.close}
+            title={
+              copyState === 'idle'
+                ? 'Сподели го целиот распоред'
+                : copyLabels[copyState]
+            }
           >
             {copyState === 'copied' ? (
               <CheckIcon
                 aria-hidden="true"
-                className="size-3.5"
+                className="size-4"
               />
             ) : (
               <LinkIcon
                 aria-hidden="true"
-                className="size-3.5"
+                className="size-4"
               />
             )}
-            <span aria-live="polite">{copyLabels[copyState]}</span>
+            {copyLabels[copyState]}
           </ActionButton>
         ) : null}
         {onClear ? (
           <ActionButton
             disabled={cards.length === 0}
             onClick={onClear}
+            onClose={menu.close}
+            title="Исчисти го целиот распоред"
           >
             <Trash2Icon
               aria-hidden="true"
-              className="size-3.5"
+              className="size-4"
             />
-            Исчисти
+            Исчисти распоред
           </ActionButton>
         ) : null}
-      </div>
+      </MoreActions>
+      {copyState === 'failed' && shareUrl ? (
+        <ShareLink
+          onClose={() => {
+            setCopyState('idle');
+          }}
+          shareUrl={shareUrl}
+        />
+      ) : null}
     </div>
   );
 };

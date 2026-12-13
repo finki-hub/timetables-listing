@@ -1,66 +1,59 @@
 import type { ViewMode } from '@/lib/types';
 
 import { EntityCombobox } from '@/components/EntityCombobox';
-import { VersionSelect } from '@/components/VersionSelect';
 import { ViewTabs } from '@/components/ViewTabs';
 
-import type { NamedEntity, TimetableListItem } from '../../../api/src/types';
+import type { NamedEntity } from '../../../api/src/types';
 
 type TimetableControlsProps = {
   entities: NamedEntity[];
-  onEntityChange: (entityId: string) => void;
+  isLoading: boolean;
+  onEntityChange: (entity: NamedEntity) => void;
   onQueryChange: (query: string) => void;
-  onSearchClose: () => void;
-  onVersionChange: (versionId: string) => void;
   onViewChange: (view: ViewMode) => void;
   query: string;
   selectedEntity: NamedEntity | null;
-  selectedVersionId: null | string;
-  versions: TimetableListItem[];
   view: ViewMode;
 };
 
 const searchPlaceholders: Record<ViewMode, string> = {
-  class: 'Пребарај група...',
-  classroom: 'Пребарај просторија...',
-  subject: 'Пребарај предмет...',
-  teacher: 'Пребарај професор...',
+  class: 'Пребарај група',
+  classroom: 'Пребарај просторија',
+  subject: 'Пребарај предмет',
+  teacher: 'Пребарај професор',
 };
 
 const TimetableControls = ({
   entities,
+  isLoading,
   onEntityChange,
   onQueryChange,
-  onSearchClose,
-  onVersionChange,
   onViewChange,
   query,
   selectedEntity,
-  selectedVersionId,
-  versions,
   view,
 }: TimetableControlsProps) => (
-  <div className="z-30 grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border bg-card p-3 shadow-sm lg:sticky lg:top-2 lg:grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1fr)] lg:items-center print:hidden">
-    <VersionSelect
-      onChange={onVersionChange}
-      selectedVersionId={selectedVersionId}
-      versions={versions}
-    />
-    <ViewTabs
-      activeView={view}
-      onChange={onViewChange}
-    />
+  <aside className="contents min-h-0 min-w-0 flex-col lg:flex lg:col-start-1 lg:row-start-2 lg:rounded-xl lg:border lg:bg-background lg:shadow-xs dark:lg:bg-card print:hidden">
+    <div className="col-span-full shrink-0 lg:mx-2 lg:mt-2">
+      <ViewTabs
+        activeView={view}
+        onChange={(next) => {
+          if (next !== view) onViewChange(next);
+        }}
+      />
+    </div>
     <EntityCombobox
       entities={entities}
+      isLoading={isLoading}
+      key={view}
       label={searchPlaceholders[view]}
-      onClose={onSearchClose}
       onQueryChange={onQueryChange}
       onSelect={onEntityChange}
-      placeholder={searchPlaceholders[view]}
       query={query}
       selectedEntity={selectedEntity}
+      view={view}
     />
-  </div>
+  </aside>
 );
 
 export { TimetableControls };

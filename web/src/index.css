@@ -140,12 +140,117 @@
     @apply font-semibold tracking-tight;
   }
 
+  button:enabled,
+  [role="option"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
   button,
   select,
   input {
     font: inherit;
   }
 }
+
+/* Keep the labels and sliding highlight aligned in the sidebar. */
+.view-tabs {
+  --groups: 18%;
+  --subjects: 26%;
+  --teachers: 28%;
+  grid-template-columns: var(--groups) var(--subjects) var(--teachers) 1fr;
+  position: relative;
+  isolation: isolate;
+}
+
+.view-tabs::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  left: 0;
+  width: var(--groups);
+  border-radius: var(--radius-sm);
+  transition: left 160ms ease-out, width 160ms ease-out;
+}
+
+.view-tabs:has(:nth-child(2)[aria-selected="true"])::before {
+  left: var(--groups);
+  width: var(--subjects);
+}
+
+.view-tabs:has(:nth-child(3)[aria-selected="true"])::before {
+  left: calc(var(--groups) + var(--subjects));
+  width: var(--teachers);
+}
+
+.view-tabs:has(:nth-child(4)[aria-selected="true"])::before {
+  left: calc(var(--groups) + var(--subjects) + var(--teachers));
+  width: calc(100% - var(--groups) - var(--subjects) - var(--teachers));
+}
+
+.action-menu {
+  transition: opacity 100ms ease-out, visibility 100ms;
+}
+
+.action-menu[inert] {
+  visibility: hidden;
+  opacity: 0;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  @keyframes skeleton-pulse {
+    50% { opacity: 0.58; }
+  }
+
+  .skeleton {
+    animation: skeleton-pulse 2s ease-in-out infinite;
+  }
+}
+
+@media screen {
+  .lesson-card {
+    transition: border-color 100ms ease-out, box-shadow 100ms ease-out,
+      left 110ms ease-out, width 110ms ease-out, min-height 110ms ease-out,
+      opacity 110ms ease-out, filter 110ms ease-out;
+  }
+
+  .lesson-list {
+    transition: opacity 110ms ease-out;
+  }
+
+  @starting-style {
+    [data-changing] .lesson-card { opacity: 0; }
+  }
+
+  #schedule-panel :is(.lesson-card, .lesson-list)[inert] {
+    pointer-events: none;
+    opacity: 0;
+  }
+}
+
+/* A dialog restores focus to its trigger even when closed with the mouse.
+   Keep pointer feedback separate from the controls' keyboard focus rings. */
+@media screen and (hover: hover) {
+  .lesson-card:hover {
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.12);
+  }
+
+  .lesson-card[data-conflict]:hover {
+    border-color: hsl(var(--destructive));
+  }
+}
+
+/* Keep dialog contents on the same pixel grid throughout the fade. */
+@keyframes details-in {
+  from { opacity: 0; }
+}
+
+@keyframes details-out {
+  to { opacity: 0; }
+}
+
+.lesson-dialog[data-state="open"] { animation: details-in 100ms ease-out; }
+.lesson-dialog[data-state="closed"] { animation: details-out 100ms ease-in; }
 
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -161,6 +266,8 @@
 }
 
 @media print {
+  #schedule-panel [inert] { display: none; }
+
   @page {
     margin: 8mm;
     size: A4 landscape;
@@ -172,5 +279,218 @@
 
   * {
     print-color-adjust: exact;
+  }
+}
+
+/* Both desktop views share the same remaining height below the toolbar.
+   Only the agenda's lessons scroll, independently of the picker. */
+@media screen and (min-width: 64rem) {
+  .app-shell:has(.schedule-layout) {
+    display: grid;
+    height: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr);
+
+    main {
+      grid-template-rows: minmax(0, 1fr);
+      padding-bottom: 0.75rem;
+    }
+
+    #page-panel {
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .schedule-layout {
+      grid-template-rows: 2.5rem minmax(0, 1fr);
+    }
+
+    .lesson-list {
+      flex: 1;
+      align-content: start;
+      overflow-y: auto;
+      scroll-padding-block: 0.5rem;
+      padding: 0.25rem;
+      margin: -0.25rem;
+    }
+
+    [aria-busy="true"] .lesson-list {
+      overflow: hidden;
+    }
+
+    .now-next {
+      display: grid;
+      flex-shrink: 0;
+      height: 2.25rem;
+      padding-block: 0;
+      align-items: center;
+    }
+
+    .now-next span {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .now-next:empty {
+      visibility: hidden;
+    }
+  }
+
+  .week-grid {
+    --period-track: minmax(0, 1fr);
+    flex: 1;
+    /* Keep the time labels legible in very short, split-screen windows. */
+    min-height: 16.5rem;
+  }
+
+  /* Height queries use the fixed slot, not the expanding preview. Match
+     the card's vertical padding and border so they measure usable space. */
+  .week-slot {
+    container-type: size;
+    padding-block: calc(0.125rem + 1px);
+  }
+
+  .week-lesson {
+    interpolate-size: allow-keywords;
+    --lesson-inset: calc(6px * var(--lesson-spacing, 1));
+    row-gap: calc(4px * var(--lesson-spacing, 1));
+  }
+
+  .week-lesson .lesson-toggle {
+    top: calc(var(--lesson-inset) / 2);
+  }
+
+  .lesson-time {
+    margin-top: var(--lesson-inset);
+  }
+
+  .lesson-copy {
+    flex: auto;
+    margin-bottom: 6px;
+  }
+
+  .week-event .lesson-entities {
+    row-gap: calc(2px * var(--lesson-spacing, 1));
+  }
+
+  .lesson-title {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 15px;
+  }
+
+  @container (height < 90px) {
+    .lesson-title {
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 14px;
+    }
+  }
+
+  .week-event .lesson-copy {
+    flex: 1;
+    min-height: 0;
+    margin-bottom: var(--lesson-inset);
+    row-gap: inherit;
+  }
+
+  .week-event :is(.lesson-title, .lesson-detail) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--lines, 1);
+    overflow: hidden;
+  }
+
+  /* Keep the text measurable when the next row cannot fit. */
+  .week-event [data-no-space] {
+    position: absolute;
+    width: 100%;
+    height: 0;
+    overflow: hidden;
+  }
+
+  @container (height < 65px) {
+    .lesson-title { line-height: 13px; }
+  }
+
+  @container (height < 56px) {
+    .week-event .lesson-time { display: none; }
+    .lesson-title {
+      margin-top: var(--lesson-inset);
+      padding-right: 1.375rem;
+    }
+
+    /* On short slots the title is already at the top. Reveal the time
+       below it without displacing the first line or changing its width. */
+    .week-lesson:not(.week-event) { row-gap: 4px; }
+    .week-lesson:not(.week-event) .lesson-copy { display: contents; }
+    .week-lesson:not(.week-event) .lesson-title { order: -1; }
+    .week-lesson:not(.week-event) .lesson-entities { margin-bottom: 6px; }
+    .week-lesson:not(.week-event) .lesson-time {
+      margin-top: 0;
+      padding-right: 0;
+    }
+  }
+
+  @container (38px <= height < 56px) {
+    @container (40px <= width < 65px) {
+      .week-event .lesson-time { display: flex; }
+      .week-event .lesson-title { margin-top: 0; padding-right: 0; }
+    }
+  }
+
+  @container (height < 30px) {
+    .lesson-title { line-height: 12px; }
+  }
+
+  @container (height < 22px) {
+    .lesson-toggle {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  @container (height < 16px) {
+    .week-event .lesson-toggle { display: none; }
+    .week-event .lesson-title {
+      padding-right: 0;
+      position: absolute;
+      inset: 0 5px auto;
+      font-size: 11px;
+      line-height: 11px;
+    }
+  }
+
+  @container (width < 40px) {
+    .lesson-toggle {
+      display: none;
+    }
+
+    .lesson-title,
+    .lesson-time,
+    .lesson-entities {
+      padding-right: 0;
+    }
+  }
+}
+
+@media screen and (min-width: 64rem) and (max-height: 45rem) {
+  .app-shell:has(.schedule-layout) {
+    main {
+      padding-top: 0.5rem;
+    }
+
+    #schedule-panel {
+      gap: 0.25rem;
+    }
+
+    #schedule-panel > output {
+      padding-block: 0.25rem;
+    }
+
+    @media (max-height: 40rem) {
+      .now-next {
+        display: none;
+      }
+    }
   }
 }

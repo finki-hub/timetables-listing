@@ -1,9 +1,4 @@
-import {
-  ArchiveIcon,
-  BookmarkIcon,
-  type LucideIcon,
-  TriangleAlertIcon,
-} from 'lucide-react';
+import { ArchiveIcon, type LucideIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import type { useMySchedule } from '@/hooks/use-my-schedule';
@@ -12,28 +7,32 @@ import type { UrlState, useUrlState } from '@/hooks/use-url-state';
 import type { SearchAnalytics } from '@/lib/search-analytics';
 import type { ViewMode } from '@/lib/types';
 
-import { LessonLegend } from '@/components/CardBlock';
+import { LessonFilter } from '@/components/CardBlock';
 import { ContextBar } from '@/components/ContextBar';
 import { LoadError } from '@/components/LoadError';
 import { NowNextBanner } from '@/components/NowNextBanner';
 import { TimetableControls } from '@/components/TimetableControls';
 import { TimetableGrid } from '@/components/TimetableGrid';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { VersionSelect } from '@/components/VersionSelect';
 import {
   findConflicts,
   isWithinRange,
+  lessonType,
+  type LessonType,
   parseVersion,
   type SkopjeNow,
-  versionLabel,
 } from '@/lib/schedule';
+import { cn } from '@/lib/utils';
 
-import type { NamedEntity } from '../../../api/src/types';
+import type { NamedEntity, TimetableCard } from '../../../api/src/types';
 
 type SchedulePageProps = {
   mySchedule: ReturnType<typeof useMySchedule>;
   now: SkopjeNow;
-  onSelectEntity: (view: ViewMode, entity: NamedEntity) => void;
+  onSelectEntity: (view: ViewMode, entity: NamedEntity, query?: string) => void;
+  onVersionChange: (versionId: string) => void;
   searchAnalytics: SearchAnalytics;
   setUrlState: ReturnType<typeof useUrlState>[1];
   timetable: ReturnType<typeof useTimetable>;
@@ -44,16 +43,6 @@ const WORK_DAYS = 5;
 const UNDO_MS = 10_000;
 
 const noop = () => {};
-
-const pickPrompts: Record<ViewMode, string> = {
-  class: 'Избери група',
-  classroom: 'Избери просторија',
-  subject: 'Избери предмет',
-  teacher: 'Избери професор',
-};
-
-const countLabel = (count: number) =>
-  count === 1 ? '1 термин' : `${String(count)} термини`;
 
 const buildShareUrl = (
   view: ViewMode,
@@ -73,75 +62,6 @@ const buildShareUrl = (
   }
 
   return url.href;
-};
-
-const ScheduleControls = ({
-  onSelectEntity,
-  searchAnalytics,
-  setUrlState,
-  timetable,
-  urlState,
-}: Pick<
-  SchedulePageProps,
-  | 'onSelectEntity'
-  | 'searchAnalytics'
-  | 'setUrlState'
-  | 'timetable'
-  | 'urlState'
->) => {
-  const activeEntityId = timetable.selectedEntity?.id ?? null;
-  const activeVersionId = timetable.selectedVersion?.id ?? null;
-  const changeVersion = (versionId: string) => {
-    setUrlState({ entityId: null, versionId });
-  };
-
-  if (urlState.page === 'my') {
-    return (
-      <div className="rounded-xl border bg-card p-3 shadow-sm print:hidden">
-        <VersionSelect
-          onChange={changeVersion}
-          selectedVersionId={activeVersionId}
-          versions={timetable.versions}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <TimetableControls
-      entities={timetable.filteredEntities}
-      onEntityChange={(entityId) => {
-        const position = timetable.filteredEntities.findIndex(
-          (candidate) => candidate.id === entityId,
-        );
-        const entity = timetable.filteredEntities[position];
-
-        if (!entity) {
-          return;
-        }
-
-        searchAnalytics.captureResultClick(position, entityId);
-        onSelectEntity(urlState.view, entity);
-      }}
-      onQueryChange={(query) => {
-        setUrlState({ entityId: activeEntityId, query }, { replace: true });
-      }}
-      onSearchClose={() => {
-        if (urlState.query.length > 0) {
-          setUrlState({ query: '' }, { replace: true });
-        }
-      }}
-      onVersionChange={changeVersion}
-      onViewChange={(view) => {
-        setUrlState({ entityId: null, query: '', view });
-      }}
-      query={urlState.query}
-      selectedEntity={timetable.selectedEntity}
-      selectedVersionId={activeVersionId}
-      versions={timetable.versions}
-      view={urlState.view}
-    />
-  );
 };
 
 const scheduleMeta = (
@@ -166,12 +86,15 @@ const scheduleMeta = (
 };
 
 const ConflictNotice = ({ count }: { count: number }) => (
-  <output className="flex items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm print:hidden">
+  <output className="flex items-center gap-2 max-lg:col-span-full max-lg:row-start-2 text-xs text-destructive sm:text-sm print:hidden">
     <TriangleAlertIcon
       aria-hidden="true"
       className="size-4 shrink-0 text-destructive"
     />
-    {count} термини се преклопуваат.
+    <span>
+      {count} <span className="max-sm:hidden">термини се преклопуваат.</span>
+      <span className="sm:hidden">преклопени</span>
+    </span>
   </output>
 );
 
@@ -243,131 +166,99 @@ const useClearUndo = (mySchedule: MySchedule, versionId: null | string) => {
     hasUndo: pending !== null,
     undo: () => {
       if (pending) {
-        mySchedule.addMany(pending.ids);
+        mySchedule.restore(pending.ids);
       }
       setCleared(null);
     },
   };
 };
 
-const MyScheduleNotices = ({
+const PersonalStatus = ({
+  clearUndo,
   conflictCount,
-  hasUndo,
-  onUndo,
 }: {
+  clearUndo: ReturnType<typeof useClearUndo>;
   conflictCount: number;
-  hasUndo: boolean;
-  onUndo: () => void;
-}) => (
-  <>
-    {conflictCount > 0 ? <ConflictNotice count={conflictCount} /> : null}
-    {hasUndo ? (
-      <Notice
-        actionLabel="Врати"
-        icon={BookmarkIcon}
-        onAction={onUndo}
-      >
-        Распоредот е исчистен.
-      </Notice>
-    ) : null}
-  </>
-);
+}) => {
+  if (clearUndo.hasUndo) {
+    return (
+      <output className="flex items-center gap-2 max-lg:col-span-full max-lg:row-start-2 text-sm print:hidden">
+        <span>Распоредот е исчистен.</span>
+        <Button
+          onClick={clearUndo.undo}
+          size="sm"
+          type="button"
+          variant="outline"
+        >
+          Врати
+        </Button>
+      </output>
+    );
+  }
+  return conflictCount > 0 ? <ConflictNotice count={conflictCount} /> : null;
+};
 
-// A timetable is loaded but nothing is chosen yet.
-const isAwaitingPick = (timetable: ReturnType<typeof useTimetable>) =>
-  timetable.timetable !== null && timetable.selectedEntity === null;
+const ScheduleHeading = ({
+  clearUndo,
+  conflictCount,
+  isLoading,
+  isMyPage,
+  title,
+}: {
+  clearUndo: ReturnType<typeof useClearUndo>;
+  conflictCount: number;
+  isLoading: boolean;
+  isMyPage: boolean;
+  title: string;
+}) => (
+  <div
+    className={cn(
+      'lg:flex lg:min-w-0 lg:flex-1 lg:items-center lg:gap-4',
+      isMyPage ? 'contents' : 'hidden',
+    )}
+  >
+    {isLoading && !isMyPage ? (
+      <Skeleton className="h-4 w-32 max-w-full" />
+    ) : (
+      <h2
+        className="flex h-10 min-w-0 items-center text-lg font-bold max-[375px]:text-base sm:text-xl"
+        title={title}
+      >
+        <span className="truncate">{title}</span>
+      </h2>
+    )}
+    {isMyPage ? (
+      <PersonalStatus
+        clearUndo={clearUndo}
+        conflictCount={conflictCount}
+      />
+    ) : null}
+  </div>
+);
 
 const scheduleTitle = (isMyPage: boolean, entity: NamedEntity | null) =>
   isMyPage ? 'Мој распоред' : (entity?.name ?? 'Распоред');
 
-type VersionNoticesProps = {
-  isMyPage: boolean;
-  isScheduleEmpty: boolean;
-  mySchedule: MySchedule;
-  onOpenVersion: (versionId: string) => void;
-  timetable: ReturnType<typeof useTimetable>;
-};
-
-const VersionNotices = ({
-  isMyPage,
-  isScheduleEmpty,
-  mySchedule,
+const ArchiveNotice = ({
   onOpenVersion,
   timetable,
-}: VersionNoticesProps) => {
-  const currentVersion = timetable.versions.find((version) => !version.hidden);
-  const isArchived = timetable.selectedVersion?.hidden === true;
-  // Saved card ids belong to one version, so a new version starts empty;
-  // point to the versions that still hold saved classes.
-  const otherVersions =
-    isMyPage && isScheduleEmpty
-      ? timetable.versions
-          .map((version) => ({
-            count:
-              mySchedule.otherVersionCounts.find(
-                (entry) => entry.versionId === version.id,
-              )?.count ?? 0,
-            version,
-          }))
-          .filter(({ count }) => count > 0)
-      : [];
-
-  return (
-    <>
-      {isArchived && currentVersion ? (
-        <Notice
-          actionLabel="Отвори тековен"
-          icon={ArchiveIcon}
-          onAction={() => {
-            onOpenVersion(currentVersion.id);
-          }}
-        >
-          Гледаш архивска верзија на распоредот.
-        </Notice>
-      ) : null}
-      {otherVersions.map(({ count, version }) => (
-        <Notice
-          actionLabel="Отвори"
-          icon={BookmarkIcon}
-          key={version.id}
-          onAction={() => {
-            onOpenVersion(version.id);
-          }}
-        >
-          {countLabel(count)} зачувани во „{versionLabel(version)}“.
-        </Notice>
-      ))}
-    </>
-  );
-};
-
-const gridMode = ({
-  conflictIds,
-  isMyPage,
-  needsPick,
-  view,
 }: {
-  conflictIds: Set<string>;
-  isMyPage: boolean;
-  needsPick: boolean;
-  view: ViewMode;
+  onOpenVersion: (versionId: string) => void;
+  timetable: SchedulePageProps['timetable'];
 }) => {
-  if (isMyPage) {
-    return {
-      conflictIds,
-      emptyDescription:
-        'Отвори распоред и означи термини со иконата за обележување, или додај цела група со „Додај во мој“.',
-      emptyTitle: 'Твојот распоред е празен',
-    };
-  }
-
-  return needsPick
-    ? {
-        emptyDescription:
-          'Пребарај во полето погоре за да го видиш распоредот.',
-        emptyTitle: pickPrompts[view],
-      }
-    : {};
+  const current = timetable.versions.find((version) => !version.hidden);
+  if (!current || !timetable.selectedVersion?.hidden) return null;
+  return (
+    <Notice
+      actionLabel="Отвори тековен"
+      icon={ArchiveIcon}
+      onAction={() => {
+        onOpenVersion(current.id);
+      }}
+    >
+      Гледаш архивска верзија на распоредот.
+    </Notice>
+  );
 };
 
 // My schedule has no view tabs, so its panel is not a tabpanel.
@@ -379,10 +270,64 @@ const panelTabAttributes = (isMyPage: boolean, view: ViewMode) =>
         role: 'tabpanel',
       };
 
+const useLessonFilter = (source: TimetableCard[], scope: string) => {
+  const [choice, setChoice] = useState<{
+    scope: string;
+    type: LessonType | null;
+  }>({ scope, type: null });
+  const requested = choice.scope === scope ? choice.type : null;
+  const matches = source.filter(
+    (card) => lessonType(card.subject.name) === requested,
+  );
+  const filter =
+    requested && matches.length > 0 && matches.length < source.length
+      ? requested
+      : null;
+  // Once the selection is no longer applicable, adding more lessons must
+  // not silently reactivate it.
+  if (choice.type !== filter) setChoice({ scope, type: filter });
+
+  return {
+    cards: filter ? matches : source,
+    change: (type: LessonType | null) => {
+      setChoice({ scope, type });
+    },
+    filter,
+  };
+};
+
+const ScheduleFooter = ({
+  cards,
+  current,
+  now,
+  timetable,
+}: Pick<SchedulePageProps, 'now' | 'timetable'> & {
+  cards: TimetableCard[];
+  current: boolean;
+}) => {
+  if (timetable.isLoading && (current || timetable.isListLoading)) {
+    return (
+      <div
+        aria-hidden="true"
+        className="now-next hidden"
+      >
+        <Skeleton className="ml-1 h-2.5 w-72 max-w-2/3" />
+      </div>
+    );
+  }
+  return current && timetable.timetable ? (
+    <NowNextBanner
+      cards={cards}
+      now={now}
+    />
+  ) : null;
+};
+
 const SchedulePage = ({
   mySchedule,
   now,
   onSelectEntity,
+  onVersionChange,
   searchAnalytics,
   setUrlState,
   timetable,
@@ -399,23 +344,36 @@ const SchedulePage = ({
     [mySchedule.savedIds, timetable.timetable],
   );
   const conflictIds = useMemo(() => findConflicts(myCards), [myCards]);
-  const cards = isMyPage ? myCards : timetable.visibleCards;
-  const title = scheduleTitle(isMyPage, timetable.selectedEntity);
-  const addAll = () => mySchedule.addMany(cards.map((card) => card.id));
+  const source = isMyPage ? myCards : timetable.visibleCards;
   const selectedEntityId = timetable.selectedEntity?.id ?? null;
+  // A new timetable starts with no outgoing cards. Lesson filters keep
+  // the same grid mounted so only their changes fade.
+  const scope = JSON.stringify([
+    urlState.page,
+    urlState.view,
+    selectedEntityId,
+    meta.versionId,
+  ]);
+  const { cards, change, filter } = useLessonFilter(source, scope);
+  const title = scheduleTitle(isMyPage, timetable.selectedEntity);
+  const [listView, setListView] = useState(false);
   const barActions = isMyPage
     ? { onClear: clearUndo.clear }
     : {
-        onAddAll: addAll,
-        // Saved classes live in this browser, so only entity views are shareable.
         shareUrl: buildShareUrl(
           urlState.view,
           meta.versionId,
           selectedEntityId,
         ),
       };
-  const isReady = !timetable.isLoading && !timetable.error;
-  const needsPick = !isMyPage && isAwaitingPick(timetable);
+
+  const selectResult = (entity: NamedEntity) => {
+    searchAnalytics.captureResultClick(
+      timetable.filteredEntities.indexOf(entity),
+      entity.id,
+    );
+    onSelectEntity(urlState.view, entity, urlState.query);
+  };
 
   useEffect(() => {
     document.title = `${title} · ФИНКИ Хаб / Распореди`;
@@ -426,87 +384,130 @@ const SchedulePage = ({
   }, [title]);
 
   return (
-    <>
-      <ScheduleControls
-        onSelectEntity={onSelectEntity}
-        searchAnalytics={searchAnalytics}
-        setUrlState={setUrlState}
-        timetable={timetable}
-        urlState={urlState}
+    <div className="schedule-layout relative grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[16.5rem_minmax(0,1fr)] lg:gap-x-5 lg:gap-y-2 xl:grid-cols-[18.5rem_minmax(0,1fr)] 2xl:grid-cols-[20rem_minmax(0,1fr)] print:block">
+      <VersionSelect
+        isLoading={timetable.isListLoading}
+        onChange={onVersionChange}
+        savedCounts={isMyPage ? mySchedule.otherVersionCounts : undefined}
+        selectedVersionId={meta.versionId}
+        versions={timetable.versions}
       />
+      <div className="relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 lg:contents print:hidden">
+        {isMyPage ? null : (
+          <TimetableControls
+            entities={timetable.filteredEntities}
+            isLoading={timetable.isLoading}
+            onEntityChange={selectResult}
+            onQueryChange={(query) => {
+              setUrlState(
+                { entityId: selectedEntityId, query },
+                { replace: true },
+              );
+            }}
+            onViewChange={(view) => {
+              setUrlState({ entityId: null, query: '', view });
+            }}
+            query={urlState.query}
+            selectedEntity={timetable.selectedEntity}
+            view={urlState.view}
+          />
+        )}
+        <div className="contents lg:flex lg:min-w-0 lg:items-center lg:gap-3 print:hidden">
+          <ScheduleHeading
+            clearUndo={clearUndo}
+            conflictCount={conflictIds.size}
+            isLoading={timetable.isLoading}
+            isMyPage={isMyPage}
+            title={title}
+          />
+          <div
+            className={cn(
+              'flex min-w-0 items-center gap-2 max-[375px]:gap-1',
+              !isMyPage && 'max-lg:col-start-2 max-lg:row-start-2',
+            )}
+          >
+            {!isMyPage && timetable.isLoading ? (
+              <div
+                aria-hidden="true"
+                className="flex size-9 items-center justify-center rounded-md border bg-background xl:w-44"
+              >
+                <Skeleton className="h-3 w-4 xl:w-28" />
+              </div>
+            ) : (
+              <LessonFilter
+                cards={source}
+                filter={filter}
+                onChange={change}
+              />
+            )}
+            <ContextBar
+              cards={cards}
+              isLoading={timetable.isLoading}
+              key={JSON.stringify([title, filter, meta.versionId])}
+              listView={listView}
+              onListViewChange={setListView}
+              range={meta.range}
+              {...barActions}
+              title={title}
+              versionId={meta.versionId}
+            />
+          </div>
+        </div>
+      </div>
+      <section
+        aria-busy={timetable.isLoading}
+        className={cn(
+          'flex min-w-0 flex-col gap-3 lg:gap-2',
+          isMyPage && 'lg:col-span-full',
+        )}
+        id="schedule-panel"
+        {...panelTabAttributes(isMyPage, urlState.view)}
+      >
+        {timetable.error ? (
+          <LoadError
+            message={timetable.error}
+            onRetry={timetable.retry}
+          />
+        ) : null}
 
-      {timetable.error ? (
-        <LoadError
-          message={timetable.error}
-          onRetry={timetable.retry}
-        />
-      ) : null}
-
-      {isReady ? (
-        <VersionNotices
-          isMyPage={isMyPage}
-          isScheduleEmpty={myCards.length === 0 && !clearUndo.hasUndo}
-          mySchedule={mySchedule}
+        <ArchiveNotice
           onOpenVersion={(versionId) => {
             setUrlState({ entityId: null, versionId });
           }}
           timetable={timetable}
         />
-      ) : null}
 
-      {isReady && !needsPick ? (
-        <ContextBar
-          cards={cards}
-          {...barActions}
-          range={meta.range}
-          subtitle={`${countLabel(cards.length)} неделно · ${meta.versionText}`}
-          title={title}
-          versionId={meta.versionId}
-        />
-      ) : null}
-
-      {isReady && meta.isCurrentVersion ? (
-        <NowNextBanner
-          cards={cards}
-          now={now}
-        />
-      ) : null}
-
-      {isMyPage ? (
-        <MyScheduleNotices
-          conflictCount={conflictIds.size}
-          hasUndo={clearUndo.hasUndo}
-          onUndo={clearUndo.undo}
-        />
-      ) : null}
-
-      {isReady && cards.length > 0 ? <LessonLegend cards={cards} /> : null}
-
-      <section
-        className="min-w-0"
-        id="schedule-panel"
-        {...panelTabAttributes(isMyPage, urlState.view)}
-      >
+        <h2 className="hidden print:block">
+          {title} · {meta.versionText}
+        </h2>
         {timetable.error ? null : (
           <TimetableGrid
             cards={cards}
-            {...gridMode({
-              conflictIds,
-              isMyPage,
-              needsPick,
-              view: urlState.view,
-            })}
+            conflictIds={isMyPage ? conflictIds : undefined}
             isLoading={timetable.isLoading}
+            key={scope}
+            listView={listView}
             nowMinutes={meta.nowMinutes}
             onNavigate={onSelectEntity}
-            onToggleSaved={mySchedule.toggle}
             periods={timetable.timetable?.periods ?? []}
+            planner={{
+              allCards: timetable.timetable?.cards ?? [],
+              saved: myCards,
+              toggle: mySchedule.toggle,
+              view: isMyPage ? null : urlState.view,
+            }}
             savedIds={mySchedule.savedIds}
             todayIndex={meta.todayIndex}
           />
         )}
+        <ScheduleFooter
+          cards={cards}
+          current={meta.isCurrentVersion}
+          now={now}
+          timetable={timetable}
+        />
       </section>
-    </>
+    </div>
   );
 };
 
