@@ -61,18 +61,31 @@ const SessionList = ({ sessions }: { sessions: ExamSession[] }) => (
 );
 
 const SessionsSkeleton = () => (
-  <div className="space-y-6">
-    {[0, 1].map((row) => (
-      <div key={row}>
-        <Skeleton className="h-4 w-24" />
-        <div className="mt-3 flex flex-wrap gap-2">
-          {[0, 1, 2, 3, 4, 5].map((chip) => (
-            <Skeleton
-              className="h-8 w-36 rounded-md"
-              key={chip}
-            />
-          ))}
+  <div aria-hidden="true">
+    {[0, 1, 2, 3, 4, 5, 6].map((year) => (
+      <div
+        className={cn(year > 0 && 'mt-4 border-t pt-4')}
+        key={year}
+      >
+        <div className="flex h-5 items-center gap-2">
+          <ChevronRightIcon
+            className={cn(
+              'size-4 text-muted-foreground',
+              year === 0 && 'rotate-90',
+            )}
+          />
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-2.5 w-4" />
         </div>
+        {year === 0 ? (
+          <div className="mt-3 pl-6">
+            <div className="flex h-[30px] w-56 max-w-full items-center gap-2 rounded-md border bg-background px-3">
+              <Skeleton className="size-3.5" />
+              <Skeleton className="h-2.5 flex-1" />
+              <Skeleton className="h-2 w-7" />
+            </div>
+          </div>
+        ) : null}
       </div>
     ))}
   </div>
@@ -127,7 +140,10 @@ const ExamSessionsCard = () => {
           </div>
         </div>
       </CardHeader>
-      <CardContent className="px-4 pb-6 pt-4 sm:px-6">
+      <CardContent
+        aria-busy={isLoading}
+        className="px-4 pb-6 pt-4 sm:px-6"
+      >
         {isLoading ? <SessionsSkeleton /> : null}
         {!isLoading && (error || years.length === 0) ? (
           <p className="text-sm text-muted-foreground">
