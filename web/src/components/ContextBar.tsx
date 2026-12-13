@@ -9,7 +9,13 @@ import {
   Trash2Icon,
   XIcon,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { Button } from '@/components/ui/button';
 import { captureEvent } from '@/lib/analytics';
@@ -38,21 +44,20 @@ const copyLabels = {
   idle: 'Сподели',
 } as const;
 
-const MoreActions = ({
-  children,
-  copied,
-  disabled,
-}: {
-  children: ReactNode;
-  copied: boolean;
-  disabled: boolean;
-}) => {
+const useActionMenu = () => {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
+  const close = useCallback(() => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }, []);
+
   useEffect(() => {
-    const dismiss = (event: PointerEvent) => {
+    if (!open) return () => {};
+    // Moving to another control should leave focus there.
+    const dismissOutside = (event: FocusEvent | PointerEvent) => {
       if (
         event.target instanceof Node &&
         !containerRef.current?.contains(event.target)
@@ -60,30 +65,37 @@ const MoreActions = ({
         setOpen(false);
       }
     };
-    if (open) document.addEventListener('pointerdown', dismiss);
-    return () => {
-      document.removeEventListener('pointerdown', dismiss);
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
     };
-  }, [open]);
+    document.addEventListener('focusin', dismissOutside);
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('focusin', dismissOutside);
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [close, open]);
 
-  const close = () => {
-    setOpen(false);
-    triggerRef.current?.focus();
-  };
+  return { close, containerRef, open, setOpen, triggerRef };
+};
 
+const MoreActions = ({
+  children,
+  copied,
+  disabled,
+  menu,
+}: {
+  children: ReactNode;
+  copied: boolean;
+  disabled: boolean;
+  menu: ReturnType<typeof useActionMenu>;
+}) => {
+  const { containerRef, open, setOpen, triggerRef } = menu;
   return (
     <div
       className="relative"
-      onBlur={(event) => {
-        if (
-          event.relatedTarget &&
-          !event.currentTarget.contains(event.relatedTarget)
-        )
-          setOpen(false);
-      }}
-      onKeyDown={(event) => {
-        if (open && event.key === 'Escape') close();
-      }}
       ref={containerRef}
     >
       <button
@@ -111,10 +123,6 @@ const MoreActions = ({
       <div
         className="action-menu absolute right-0 top-full z-40 mt-1 w-52 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
         inert={!open}
-        onClick={(event) => {
-          if (event.target instanceof Element && event.target.closest('button'))
-            close();
-        }}
       >
         {children}
       </div>
@@ -126,17 +134,22 @@ const ActionButton = ({
   children,
   disabled,
   onClick,
+  onClose,
   title,
 }: {
   children: ReactNode;
   disabled?: boolean;
   onClick: () => void;
+  onClose: () => void;
   title?: string;
 }) => (
   <Button
     className="h-10 w-full justify-start text-sm hover:bg-muted hover:text-foreground"
     disabled={disabled}
-    onClick={onClick}
+    onClick={() => {
+      onClose();
+      onClick();
+    }}
     size="sm"
     title={title}
     type="button"
@@ -172,7 +185,7 @@ const ShareLink = ({
 }) => (
   <div className="absolute right-0 top-full z-30 mt-1 flex w-[min(26rem,85vw)] flex-wrap items-center gap-3 rounded-lg border bg-card p-3 text-sm shadow-lg print:hidden">
     <label className="flex min-w-0 flex-1 items-center gap-2">
-      Копирај ја врската
+      <span>Копирај ја врската</span>
       <input
         className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2"
         onFocus={(event) => {
@@ -241,10 +254,13 @@ const LayoutControl = ({
 
 const ExportButton = ({
   cards,
+  onClose,
   range,
   title,
   versionId,
-}: Pick<ContextBarProps, 'cards' | 'range' | 'title' | 'versionId'>) => {
+}: Pick<ContextBarProps, 'cards' | 'range' | 'title' | 'versionId'> & {
+  onClose: () => void;
+}) => {
   const canExport = range !== null && versionId !== null && cards.length > 0;
   return (
     <ActionButton
@@ -267,6 +283,7 @@ const ExportButton = ({
         );
         captureEvent('calendar_exported', { count: cards.length });
       }}
+      onClose={onClose}
       title={
         range === null ? 'Оваа верзија нема датумски опсег' : 'Преземи календар'
       }
@@ -291,6 +308,7 @@ const ContextBar = ({
   title,
   versionId,
 }: ContextBarProps) => {
+  const menu = useActionMenu();
   const [copyState, setCopyState] = useState<'copied' | 'failed' | 'idle'>(
     'idle',
   );
@@ -334,9 +352,11 @@ const ContextBar = ({
       <MoreActions
         copied={copyState === 'copied'}
         disabled={isLoading}
+        menu={menu}
       >
         <ExportButton
           cards={cards}
+          onClose={menu.close}
           range={range}
           title={title}
           versionId={versionId}
@@ -346,6 +366,7 @@ const ContextBar = ({
           onClick={() => {
             print();
           }}
+          onClose={menu.close}
           title="Печати"
         >
           <PrinterIcon
@@ -363,6 +384,7 @@ const ContextBar = ({
                 void share(shareUrl);
               }
             }}
+            onClose={menu.close}
             title={
               copyState === 'idle'
                 ? 'Сподели го целиот распоред'
@@ -387,6 +409,7 @@ const ContextBar = ({
           <ActionButton
             disabled={cards.length === 0}
             onClick={onClear}
+            onClose={menu.close}
             title="Исчисти го целиот распоред"
           >
             <Trash2Icon

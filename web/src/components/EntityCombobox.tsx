@@ -270,6 +270,7 @@ const EntityCombobox = ({
         }}
         ref={listRef}
         role="listbox"
+        tabIndex={-1}
       >
         {isLoading ? <PickerSkeleton view={view} /> : null}
         {!isLoading && query && options.length === 0 ? (
