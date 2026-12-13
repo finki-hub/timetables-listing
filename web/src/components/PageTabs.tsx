@@ -11,7 +11,6 @@ type PageTabsProps = {
 const pageTabs: Array<{ label: string; value: AppPage }> = [
   { label: 'Распореди', value: 'timetables' },
   { label: 'Мој распоред', value: 'my' },
-  { label: 'Слободни простории', value: 'rooms' },
   { label: 'Сесии', value: 'sessions' },
 ];
 

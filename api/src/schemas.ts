@@ -40,7 +40,7 @@ export const upstreamErrorResponseSchema = z.object({
   }),
 });
 
-export const tableSchema = z.object({
+const tableSchema = z.object({
   data_rows: z
     .union([z.array(z.unknown()), z.record(z.string(), z.unknown())])
     .optional(),
@@ -99,7 +99,6 @@ export const rawTeacherSchema = rawClassSchema.extend({
   lastname: z.string().optional(),
 });
 
-export type RawCard = z.infer<typeof rawCardSchema>;
 export type RawEntity = z.infer<typeof rawClassSchema>;
 export type RawGroup = z.infer<typeof rawGroupSchema>;
 export type RawLesson = z.infer<typeof rawLessonSchema>;

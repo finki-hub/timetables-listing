@@ -12,7 +12,7 @@ export type ExamSessionYear = {
   year: string;
 };
 
-export const OTHER_SESSIONS_GROUP = 'Останато';
+const OTHER_SESSIONS_GROUP = 'Останато';
 
 const yearCollator = new Intl.Collator('en');
 

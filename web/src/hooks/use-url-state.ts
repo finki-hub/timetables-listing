@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 
 import type { ViewMode } from '@/lib/types';
 
-export type AppPage = 'my' | 'rooms' | 'sessions' | 'timetables';
+export type AppPage = 'my' | 'sessions' | 'timetables';
 
 export type UrlState = {
   entityId: null | string;
@@ -19,7 +19,7 @@ const viewModes = new Set<ViewMode>([
   'teacher',
 ]);
 
-const appPages = new Set<AppPage>(['my', 'rooms', 'sessions', 'timetables']);
+const appPages = new Set<AppPage>(['my', 'sessions', 'timetables']);
 
 const parse = (search: string): UrlState => {
   const params = new URLSearchParams(search);

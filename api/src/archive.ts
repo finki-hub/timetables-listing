@@ -17,7 +17,7 @@ const JSON_METADATA = { contentType: 'application/json' };
 
 const latestKey = (id: string): string => `timetables/${id}/latest.json`;
 
-export const sha256 = async (text: string): Promise<string> => {
+const sha256 = async (text: string): Promise<string> => {
   const digest = await crypto.subtle.digest(
     'SHA-256',
     new TextEncoder().encode(text),

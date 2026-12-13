@@ -14,8 +14,8 @@ const posthogHost =
     ? configuredHost
     : DEFAULT_POSTHOG_HOST;
 
-export const ANALYTICS_SCHEMA_VERSION = 2;
-export const MAX_QUERY_LENGTH = 64;
+const ANALYTICS_SCHEMA_VERSION = 2;
+const MAX_QUERY_LENGTH = 64;
 const MAX_STRING_LENGTH = 64;
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/u;
@@ -44,7 +44,7 @@ const stripQueryAndHash = (value: string): string => {
 export const trimQuery = (query: string): string =>
   query.trim().slice(0, MAX_QUERY_LENGTH);
 
-export const appRevision = (revision: unknown): string | undefined =>
+const appRevision = (revision: unknown): string | undefined =>
   typeof revision === 'string' && REVISION.test(revision)
     ? revision
     : undefined;

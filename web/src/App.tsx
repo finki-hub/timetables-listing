@@ -4,13 +4,10 @@ import { siGithub } from 'simple-icons';
 import type { ViewMode } from '@/lib/types';
 
 import { ExamSessionsCard } from '@/components/ExamSessionsCard';
-import { LoadError } from '@/components/LoadError';
 import { PageTabs } from '@/components/PageTabs';
-import { RoomFinder } from '@/components/RoomFinder';
 import { SchedulePage } from '@/components/SchedulePage';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { IconLink } from '@/components/ui/icon-controls';
-import { VersionSelect } from '@/components/VersionSelect';
 import { useMySchedule } from '@/hooks/use-my-schedule';
 import { useNow } from '@/hooks/use-now';
 import { useTimetable } from '@/hooks/use-timetable';
@@ -128,35 +125,6 @@ const App = () => {
           role="tabpanel"
         >
           {urlState.page === 'sessions' ? <ExamSessionsCard /> : null}
-
-          {urlState.page === 'rooms' ? (
-            <>
-              <div className="rounded-xl border bg-card p-3 shadow-sm">
-                <VersionSelect
-                  onChange={(versionId) => {
-                    setUrlState({ entityId: null, versionId });
-                  }}
-                  selectedVersionId={activeVersionId}
-                  versions={timetable.versions}
-                />
-              </div>
-              {timetable.error ? (
-                <LoadError
-                  message={timetable.error}
-                  onRetry={timetable.retry}
-                />
-              ) : (
-                <RoomFinder
-                  isLoading={timetable.isLoading}
-                  now={now}
-                  onOpenRoom={(room) => {
-                    selectEntity('classroom', room);
-                  }}
-                  timetable={timetable.timetable}
-                />
-              )}
-            </>
-          ) : null}
 
           {urlState.page === 'timetables' || urlState.page === 'my' ? (
             <SchedulePage
