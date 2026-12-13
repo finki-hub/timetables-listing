@@ -99,15 +99,9 @@ const useMySchedule = (versionId: null | string) => {
     [update],
   );
 
-  // Returns how many of the cards were not saved yet.
-  const addMany = useCallback(
-    (cardIds: string[]) => {
-      update((ids) => [...new Set([...ids, ...cardIds])]);
-
-      return cardIds.filter((id) => !savedIds.has(id)).length;
-    },
-    [savedIds, update],
-  );
+  const restore = (cardIds: string[]) => {
+    update((ids) => [...new Set([...ids, ...cardIds])]);
+  };
 
   const clear = useCallback(() => {
     update(() => []);
@@ -123,7 +117,7 @@ const useMySchedule = (versionId: null | string) => {
     [stored, versionId],
   );
 
-  return { addMany, clear, otherVersionCounts, savedIds, toggle };
+  return { clear, otherVersionCounts, restore, savedIds, toggle };
 };
 
 export { useMySchedule };

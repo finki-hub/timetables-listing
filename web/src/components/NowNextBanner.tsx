@@ -21,31 +21,31 @@ const NowNextBanner = ({ cards, now }: NowNextBannerProps) => {
   const { current, next } = getNowNext(cards, now);
 
   if (!current && !next) {
-    return null;
+    return <div className="now-next hidden" />;
   }
 
   return (
-    <div className="grid gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm sm:grid-cols-2 print:hidden">
+    <div className="now-next grid gap-2 px-1 py-2 text-[13px] text-muted-foreground sm:grid-cols-2 print:hidden">
       {current ? (
-        <p className="flex min-w-0 items-start gap-2">
+        <p className="flex min-w-0 items-start gap-2 only:col-span-full">
           <RadioIcon
             aria-hidden="true"
             className="mt-0.5 size-4 shrink-0 text-primary"
           />
           <span className="min-w-0">
-            <strong>Сега:</strong> {current.subject.name}, до {current.endTime}{' '}
-            · {place(current)}
+            <strong className="text-foreground">Сега:</strong>{' '}
+            {current.subject.name}, до {current.endTime} · {place(current)}
           </span>
         </p>
       ) : null}
       {next ? (
-        <p className="flex min-w-0 items-start gap-2">
+        <p className="flex min-w-0 items-start gap-2 only:col-span-full">
           <ArrowRightIcon
             aria-hidden="true"
             className="mt-0.5 size-4 shrink-0 text-primary"
           />
           <span className="min-w-0">
-            <strong>Следно:</strong>{' '}
+            <strong className="text-foreground">Следно:</strong>{' '}
             {toMinutes(next.startTime) > now.minutes &&
             next.dayIndex === now.dayIndex
               ? 'денес'

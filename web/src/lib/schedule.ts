@@ -1,7 +1,7 @@
 import { dayNames } from '@/lib/constants';
 
 import type {
-  Period,
+  NamedEntity,
   TimetableCard,
   TimetableListItem,
 } from '../../../api/src/types';
@@ -223,6 +223,11 @@ export const getNowNext = (cards: TimetableCard[], now: SkopjeNow): NowNext => {
   return { current, next };
 };
 
+export const lessonsOverlap = (left: TimetableCard, right: TimetableCard) =>
+  left.dayIndex === right.dayIndex &&
+  toMinutes(left.startTime) < toMinutes(right.endTime) &&
+  toMinutes(right.startTime) < toMinutes(left.endTime);
+
 export const findConflicts = (cards: TimetableCard[]) => {
   const conflicts = new Set<string>();
 
@@ -230,11 +235,7 @@ export const findConflicts = (cards: TimetableCard[]) => {
     const laterCards = cards.slice(index + 1);
 
     for (const right of laterCards) {
-      if (!(
-        left.dayIndex === right.dayIndex &&
-        toMinutes(left.startTime) < toMinutes(right.endTime) &&
-        toMinutes(right.startTime) < toMinutes(left.endTime)
-      )) {
+      if (!lessonsOverlap(left, right)) {
         continue;
       }
 
@@ -246,22 +247,24 @@ export const findConflicts = (cards: TimetableCard[]) => {
   return conflicts;
 };
 
-export const trimPeriods = (periods: Period[], cards: TimetableCard[]) => {
-  const positions = new Map(
-    periods.map((period, index) => [period.period, index]),
-  );
-  const spans = cards.flatMap((card): Array<[number, number]> => {
-    const start = positions.get(card.periodIndex);
+export const lessonTitle = (name: string) =>
+  name.replace(lessonTypePattern, '').trim() || name;
 
-    return start === undefined ? [] : [[start, start + card.durationPeriods]];
-  });
-
-  return spans.length === 0
-    ? periods
-    : periods.slice(
-        Math.min(...spans.map(([start]) => start)),
-        Math.max(...spans.map(([, end]) => end)),
-      );
+// Keep a real EduPage ID for links. Several IDs can describe the same
+// course, with different suffixes for lectures and exercises.
+export const courseOptions = (subjects: NamedEntity[]) => {
+  const courses = new Map<string, NamedEntity>();
+  for (const subject of subjects) {
+    const name = lessonTitle(subject.name);
+    if (!courses.has(name)) {
+      courses.set(name, {
+        ...subject,
+        name,
+        short: lessonTitle(subject.short),
+      });
+    }
+  }
+  return courses.values().toArray();
 };
 
 export const lessonType = (subjectName: string): LessonType | null => {

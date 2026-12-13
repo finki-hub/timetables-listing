@@ -9,9 +9,9 @@ type ViewTabsProps = {
 
 const viewTabs: Array<{ label: string; value: ViewMode }> = [
   { label: 'Групи', value: 'class' },
+  { label: 'Предмети', value: 'subject' },
   { label: 'Професори', value: 'teacher' },
   { label: 'Простории', value: 'classroom' },
-  { label: 'Предмети', value: 'subject' },
 ];
 
 const ViewTabs = ({ activeView, onChange }: ViewTabsProps) => (
