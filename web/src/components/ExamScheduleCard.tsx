@@ -1,0 +1,195 @@
+import { ClipboardListIcon, SearchIcon } from 'lucide-react';
+import { useState } from 'react';
+
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useExams } from '@/hooks/use-exams';
+import { type Exam, type ExamDay, examDays } from '@/lib/exams';
+
+const timeLabel = (exam: Exam) => {
+  if (exam.starts === null) {
+    return null;
+  }
+  return exam.ends === null ? exam.starts : `${exam.starts} – ${exam.ends}`;
+};
+
+const ExamRow = ({ exam }: { exam: Exam }) => {
+  const time = timeLabel(exam);
+  // The courses the title does not already begin with.
+  const otherCourses = exam.courses.filter(
+    (name) => !exam.title.startsWith(name),
+  );
+
+  return (
+    <li className="grid gap-x-4 gap-y-0.5 py-2 sm:grid-cols-[7.5rem_minmax(0,1fr)_minmax(0,14rem)]">
+      <span className="text-sm font-semibold tabular-nums text-primary">
+        {time ?? 'По договор'}
+      </span>
+      <span className="min-w-0">
+        <span className="block text-sm font-medium">{exam.title}</span>
+        {otherCourses.length > 0 ? (
+          <span className="block text-xs text-muted-foreground">
+            {otherCourses.join(' · ')}
+          </span>
+        ) : null}
+      </span>
+      {exam.rooms === null ? null : (
+        <span className="text-xs text-muted-foreground sm:text-right sm:text-sm">
+          {exam.rooms}
+        </span>
+      )}
+    </li>
+  );
+};
+
+const DayList = ({ days }: { days: ExamDay[] }) => (
+  <div className="space-y-5">
+    {days.map((day) => (
+      <section key={day.label}>
+        <h3 className="border-b pb-1.5 text-sm font-semibold text-muted-foreground">
+          {day.label}
+          <span className="ml-1.5 text-xs font-medium">
+            ({day.exams.length})
+          </span>
+        </h3>
+        <ul className="divide-y">
+          {day.exams.map((exam) => (
+            <ExamRow
+              exam={exam}
+              key={`${exam.title}|${exam.starts ?? ''}|${exam.rooms ?? ''}`}
+            />
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+);
+
+const ExamsSkeleton = () => (
+  <div className="space-y-3">
+    {[0, 1, 2, 3].map((row) => (
+      <Skeleton
+        className="h-9 w-full"
+        key={row}
+      />
+    ))}
+  </div>
+);
+
+const Message = ({ children }: { children: string }) => (
+  <p className="text-sm text-muted-foreground">{children}</p>
+);
+
+const ExamList = ({
+  days,
+  error,
+  isLoading,
+}: {
+  days: ExamDay[];
+  error: boolean;
+  isLoading: boolean;
+}) => {
+  if (isLoading) {
+    return <ExamsSkeleton />;
+  }
+  if (error) {
+    return <Message>Распоредот на испити моментално не е достапен.</Message>;
+  }
+  if (days.length === 0) {
+    return <Message>Нема испити што одговараат на пребарувањето.</Message>;
+  }
+  return <DayList days={days} />;
+};
+
+const ExamScheduleCard = () => {
+  const { exams, sessionId, sessions, setSessionId } = useExams();
+  const [query, setQuery] = useState('');
+
+  if (!sessions.isLoading && (sessions.error || sessions.value.length === 0)) {
+    return null;
+  }
+  const days = examDays(exams.value, query);
+
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader className="bg-muted/30 px-4 sm:px-6">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <ClipboardListIcon
+              aria-hidden="true"
+              className="h-5 w-5"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <CardTitle className="text-lg">Распоред на испити</CardTitle>
+            <CardDescription>
+              Датум, време и простории на секој испит од распоредот на сесијата.
+            </CardDescription>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4 px-4 pb-6 pt-4 sm:px-6">
+        <div className="grid gap-2 sm:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+          <Select
+            disabled={sessions.isLoading}
+            onValueChange={(value) => {
+              setSessionId(Number(value));
+            }}
+            value={sessionId === null ? '' : String(sessionId)}
+          >
+            <SelectTrigger aria-label="Избери испитна сесија">
+              <SelectValue placeholder="Избери сесија" />
+            </SelectTrigger>
+            <SelectContent>
+              {sessions.value.map((session) => (
+                <SelectItem
+                  key={session.id}
+                  value={String(session.id)}
+                >
+                  {session.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <div className="relative">
+            <SearchIcon
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              aria-label="Пребарај испит"
+              className="pl-9"
+              onChange={(event) => {
+                setQuery(event.target.value);
+              }}
+              placeholder="Предмет или просторија"
+              type="search"
+              value={query}
+            />
+          </div>
+        </div>
+        <ExamList
+          days={days}
+          error={exams.error}
+          isLoading={sessions.isLoading || exams.isLoading}
+        />
+      </CardContent>
+    </Card>
+  );
+};
+
+export { ExamScheduleCard };
