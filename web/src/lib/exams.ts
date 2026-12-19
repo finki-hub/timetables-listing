@@ -9,6 +9,7 @@ export type Exam = {
   courses: string[];
   date: null | string;
   ends: null | string;
+  id: number;
   rooms: null | string;
   starts: null | string;
   title: string;
@@ -71,7 +72,7 @@ const SESSIONS_PATH = '/items/exam_sessions?fields=id,name&limit=-1';
 const LAST_DATES_PATH =
   '/items/exams?aggregate[max]=date&groupBy[]=session&limit=-1';
 const EXAM_FIELDS =
-  'title,date,starts,ends,rooms,by_arrangement,courses.course.name';
+  'id,title,date,starts,ends,rooms,by_arrangement,courses.course.name';
 
 // The sessions that have exams, the newest first.
 export const sessionOptions = (
@@ -131,13 +132,14 @@ export const examOf = (row: unknown): Exam | null => {
     return null;
   }
   const title = text(row['title']);
-  return title === null
+  return title === null || typeof row['id'] !== 'number'
     ? null
     : {
         byArrangement: row['by_arrangement'] === true,
         courses: courseNames(row['courses']),
         date: text(row['date']),
         ends: text(row['ends']),
+        id: row['id'],
         rooms: text(row['rooms']),
         starts: text(row['starts']),
         title,
@@ -190,7 +192,9 @@ export const matchesExam = (exam: Exam, query: string): boolean => {
   );
 };
 
+// The exams without a start time after the others.
 const byTime = (left: Exam, right: Exam) =>
+  Number(left.starts === null) - Number(right.starts === null) ||
   collator.compare(left.starts ?? '', right.starts ?? '') ||
   collator.compare(left.title, right.title);
 

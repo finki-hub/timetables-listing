@@ -22,9 +22,16 @@ const loading = <Value>(value: Value): Loaded<Value> => ({
 // Loads the sessions with exams, then the exams of the chosen session (the
 // newest one until another is chosen).
 const useExams = () => {
+  type SessionExams = {
+    error: boolean;
+    sessionId: number;
+    value: Exam[];
+  };
   const [sessions, setSessions] = useState(loading<ExamSessionOption[]>([]));
   const [chosenId, setChosenId] = useState<null | number>(null);
-  const [exams, setExams] = useState(loading<Exam[]>([]));
+  // The exams of the session last loaded: those of another session count as
+  // still loading, so a newly chosen session never shows the previous one's.
+  const [loaded, setLoaded] = useState<null | SessionExams>(null);
   const sessionId = chosenId ?? sessions.value[0]?.id ?? null;
 
   useEffect(() => {
@@ -33,7 +40,9 @@ const useExams = () => {
     const loadSessions = async () => {
       try {
         const value = await fetchExamSessionOptions(controller.signal);
-        setSessions({ error: false, isLoading: false, value });
+        if (!controller.signal.aborted) {
+          setSessions({ error: false, isLoading: false, value });
+        }
       } catch {
         if (!controller.signal.aborted) {
           setSessions({ error: true, isLoading: false, value: [] });
@@ -54,13 +63,14 @@ const useExams = () => {
       if (sessionId === null) {
         return;
       }
-      setExams(loading([]));
       try {
         const value = await fetchExams(sessionId, controller.signal);
-        setExams({ error: false, isLoading: false, value });
+        if (!controller.signal.aborted) {
+          setLoaded({ error: false, sessionId, value });
+        }
       } catch {
         if (!controller.signal.aborted) {
-          setExams({ error: true, isLoading: false, value: [] });
+          setLoaded({ error: true, sessionId, value: [] });
         }
       }
     };
@@ -70,6 +80,11 @@ const useExams = () => {
       controller.abort();
     };
   }, [sessionId]);
+
+  const exams: Loaded<Exam[]> =
+    loaded !== null && loaded.sessionId === sessionId
+      ? { error: loaded.error, isLoading: false, value: loaded.value }
+      : loading([]);
 
   return { exams, sessionId, sessions, setSessionId: setChosenId };
 };

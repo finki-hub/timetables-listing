@@ -7,6 +7,7 @@ const exam = (overrides: Partial<Exam>): Exam => ({
   courses: [],
   date: '2026-11-16',
   ends: '10:00',
+  id: 1,
   rooms: '117',
   starts: '08:00',
   title: 'Калкулус 2',
@@ -53,6 +54,7 @@ describe('exams', () => {
         ],
         date: '2026-11-16',
         ends: '10:00',
+        id: 7,
         rooms: '117, 315',
         starts: '08:00',
         title: 'Веројатност и статистика и Математика 3',
@@ -62,11 +64,13 @@ describe('exams', () => {
       courses: ['Веројатност и статистика', 'Математика 3'],
       date: '2026-11-16',
       ends: '10:00',
+      id: 7,
       rooms: '117, 315',
       starts: '08:00',
       title: 'Веројатност и статистика и Математика 3',
     });
-    expect(examOf({ title: '' })).toBeNull();
+    expect(examOf({ id: 8, title: '' })).toBeNull();
+    expect(examOf({ title: 'Физика' })).toBeNull();
   });
 
   it('names a day by its weekday and date', () => {
@@ -85,13 +89,14 @@ describe('exams', () => {
         title: 'Педагогија',
       }),
       exam({ starts: '12:00', title: 'Физика' }),
+      exam({ ends: null, starts: null, title: 'Анализа' }),
       exam({ date: '2026-11-14', title: 'Структурно програмирање' }),
       exam({}),
     ]);
 
     expect(days.map((day) => [day.label, titles(day.exams)])).toEqual([
       ['Сабота, 14.11.2026', ['Структурно програмирање']],
-      ['Понеделник, 16.11.2026', ['Калкулус 2', 'Физика']],
+      ['Понеделник, 16.11.2026', ['Калкулус 2', 'Физика', 'Анализа']],
       ['По договор', ['Педагогија']],
     ]);
   });
@@ -99,7 +104,7 @@ describe('exams', () => {
   it('finds exams by title, course or room, in Latin too', () => {
     const exams = [
       exam({
-        courses: ['Дискретна математика'],
+        courses: ['Дискретна математика', 'Дискретни структури'],
         title: 'Дискретна математика - ПИТ',
       }),
       exam({ rooms: 'лаб. 138', title: 'Физика' }),
@@ -107,6 +112,9 @@ describe('exams', () => {
 
     expect(
       examDays(exams, 'diskretna')[0]?.exams.map(({ title }) => title),
+    ).toEqual(['Дискретна математика - ПИТ']);
+    expect(
+      examDays(exams, 'strukturi')[0]?.exams.map(({ title }) => title),
     ).toEqual(['Дискретна математика - ПИТ']);
     expect(examDays(exams, '138')[0]?.exams.map(({ title }) => title)).toEqual([
       'Физика',

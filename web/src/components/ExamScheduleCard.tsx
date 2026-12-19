@@ -70,7 +70,7 @@ const DayList = ({ days }: { days: ExamDay[] }) => (
           {day.exams.map((exam) => (
             <ExamRow
               exam={exam}
-              key={`${exam.title}|${exam.starts ?? ''}|${exam.rooms ?? ''}`}
+              key={exam.id}
             />
           ))}
         </ul>
