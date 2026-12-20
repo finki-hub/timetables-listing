@@ -33,62 +33,58 @@ const sessionRank = (label: string) => {
   return index === -1 ? sessionOrder.length : index;
 };
 
-type SessionRow = {
-  file: { filename_download: string; id: string };
-  name: string;
+// A session's schedule file: its name (whose extension tells PDF from
+// spreadsheet) and the session's stable link, which Directus redirects to
+// the current file.
+export type SessionFile = {
+  filename: string;
+  link: string;
 };
 
-const SESSIONS_QUERY =
-  'fields=name,file.id,file.filename_download&limit=-1&sort=id';
+type SessionRow = SessionFile & { name: string };
 
 const isSessionRow = (row: unknown): row is SessionRow => {
   if (typeof row !== 'object' || row === null) {
     return false;
   }
-  const { file, name } = row as Partial<SessionRow>;
+  const { filename, link, name } = row as Partial<SessionRow>;
   return (
     typeof name === 'string' &&
-    typeof file === 'object' &&
-    typeof file.id === 'string' &&
-    typeof file.filename_download === 'string'
+    typeof filename === 'string' &&
+    typeof link === 'string'
   );
 };
 
 const rowsOf = (payload: unknown): SessionRow[] => {
-  const rows = (payload as null | { data?: unknown })?.data;
-  if (!Array.isArray(rows) || !rows.every(isSessionRow)) {
+  if (!Array.isArray(payload) || !payload.every(isSessionRow)) {
     throw new Error('Unexpected sessions payload');
   }
-  return rows;
+  return payload;
 };
 
 export const fetchExamSessions = async (
   signal?: AbortSignal,
-): Promise<Record<string, string>> => {
-  const response = await fetch(
-    `${DIRECTUS_URL}/items/exam_sessions?${SESSIONS_QUERY}`,
-    { signal },
-  );
+): Promise<Record<string, SessionFile>> => {
+  const response = await fetch(`${DIRECTUS_URL}/exam-sessions`, { signal });
 
   if (!response.ok) {
     throw new Error(`Request failed with ${response.status}`);
   }
 
-  // Each session's name and the path of its schedule under /assets.
   return Object.fromEntries(
-    rowsOf(await response.json()).map(({ file, name }) => [
+    rowsOf(await response.json()).map(({ filename, link, name }) => [
       name,
-      `${file.id}/${encodeURIComponent(file.filename_download)}`,
+      { filename, link },
     ]),
   );
 };
 
 export const groupSessionsByYear = (
-  payload: Record<string, string>,
+  payload: Record<string, SessionFile>,
 ): ExamSessionYear[] => {
   const years = new Map<string, ExamSessionYear>();
 
-  for (const [name, filePath] of Object.entries(payload)) {
+  for (const [name, { filename, link }] of Object.entries(payload)) {
     const separatorIndex = name.indexOf(' ');
     const year = separatorIndex === -1 ? name : name.slice(0, separatorIndex);
     const isYearly = yearPattern.test(year);
@@ -99,10 +95,10 @@ export const groupSessionsByYear = (
       year: groupKey,
     });
     yearGroup.sessions.push({
-      fileType: filePath.toLowerCase().endsWith('.pdf') ? 'pdf' : 'xlsx',
+      fileType: filename.toLowerCase().endsWith('.pdf') ? 'pdf' : 'xlsx',
       label: isYearly ? name.slice(separatorIndex + 1) : name,
       name,
-      url: `${DIRECTUS_URL}/assets/${filePath}`,
+      url: `${DIRECTUS_URL}${link}`,
     });
   }
 
