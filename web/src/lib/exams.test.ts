@@ -76,6 +76,7 @@ describe('exams', () => {
   it('names a day by its weekday and date', () => {
     expect(dayLabel('2026-11-16')).toBe('Понеделник, 16.11.2026');
     expect(dayLabel('2026-11-14')).toBe('Сабота, 14.11.2026');
+    expect(dayLabel('2027-01-01')).toBe('Петок, 01.01.2027');
   });
 
   it('groups the exams by day and time, those by arrangement last', () => {

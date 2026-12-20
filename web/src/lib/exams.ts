@@ -210,12 +210,12 @@ export const examDays = (exams: Exam[], query = ''): ExamDay[] => {
     if (exam.byArrangement || exam.date === null) {
       arranged.push(exam);
     } else {
-      dated.getOrInsert(exam.date, []).push(exam);
+      // Map.prototype.set and spreading, not getOrInsert and toArray, which
+      // older browsers lack and which would throw while rendering.
+      dated.set(exam.date, [...(dated.get(exam.date) ?? []), exam]);
     }
   }
-  const days: ExamDay[] = dated
-    .entries()
-    .toArray()
+  const days: ExamDay[] = [...dated]
     .toSorted(([left], [right]) => collator.compare(left, right))
     .map(([date, dayExams]) => ({
       date,
