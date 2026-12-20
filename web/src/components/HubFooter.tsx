@@ -48,7 +48,7 @@ const socials = [
 
 export const HubFooter = () => (
   <footer
-    className="hub-footer mt-8 border-t bg-card print:hidden"
+    className="hub-footer mt-auto border-t bg-card print:hidden"
     id="hub-footer"
   >
     <div className="container mx-auto grid grid-cols-[1fr_auto] items-center gap-x-5 gap-y-3 py-5 text-sm text-muted-foreground lg:grid-cols-[auto_1fr_auto] 2xl:max-w-[1480px]">
