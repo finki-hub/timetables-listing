@@ -3,6 +3,7 @@ import { siGithub } from 'simple-icons';
 
 import type { ViewMode } from '@/lib/types';
 
+import { ExamScheduleCard } from '@/components/ExamScheduleCard';
 import { ExamSessionsCard } from '@/components/ExamSessionsCard';
 import { PageTabs } from '@/components/PageTabs';
 import { SchedulePage } from '@/components/SchedulePage';
@@ -130,6 +131,7 @@ const App = () => {
           id="page-panel"
           role="tabpanel"
         >
+          {urlState.page === 'sessions' ? <ExamScheduleCard /> : null}
           {urlState.page === 'sessions' ? <ExamSessionsCard /> : null}
 
           {urlState.page === 'timetables' || urlState.page === 'my' ? (
