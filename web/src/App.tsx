@@ -5,6 +5,7 @@ import type { ViewMode } from '@/lib/types';
 
 import { ExamScheduleCard } from '@/components/ExamScheduleCard';
 import { ExamSessionsCard } from '@/components/ExamSessionsCard';
+import { HubFooter } from '@/components/HubFooter';
 import { PageTabs } from '@/components/PageTabs';
 import { SchedulePage } from '@/components/SchedulePage';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -156,6 +157,8 @@ const App = () => {
           ) : null}
         </div>
       </main>
+
+      <HubFooter />
     </div>
   );
 };
