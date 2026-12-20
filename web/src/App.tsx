@@ -84,7 +84,7 @@ const App = () => {
   };
 
   return (
-    <div className="app-shell flex min-h-screen flex-col bg-muted/40 dark:bg-background print:bg-background">
+    <div className="app-shell flex min-h-dvh flex-col bg-muted/40 dark:bg-background print:bg-background">
       <header className="border-b bg-background print:hidden">
         <div className="container mx-auto grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 md:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] 2xl:max-w-[1480px]">
           <div className="flex h-14 min-w-0 items-center gap-3">
