@@ -27,11 +27,18 @@ const timeLabel = (exam: Exam) => {
   return exam.ends === null ? exam.starts : `${exam.starts} – ${exam.ends}`;
 };
 
+const followedByWord = /^\s*[\p{Letter}\p{Number}]/u;
+
+// Whether the title begins with the whole name of the course: "Дискретна
+// математика - ПИТ" names "Дискретна математика", "Калкулус 2" does not name
+// "Калкулус".
+const namesCourse = (title: string, name: string) =>
+  title.startsWith(name) && !followedByWord.test(title.slice(name.length));
+
 const ExamRow = ({ exam }: { exam: Exam }) => {
   const time = timeLabel(exam);
-  // The courses the title does not already begin with.
   const otherCourses = exam.courses.filter(
-    (name) => !exam.title.startsWith(name),
+    (name) => !namesCourse(exam.title, name),
   );
 
   return (
