@@ -6,6 +6,7 @@ import { fetchTimetable, fetchTimetables } from '@/lib/api';
 import { splitCardDays } from '@/lib/planner';
 import {
   courseOptions,
+  findEntityByName,
   lessonTitle,
   matchesSearch,
   normalizeSearch,
@@ -99,12 +100,18 @@ const resolveEntity = ({
   if (view === 'subject') {
     const subject = timetable.subjects.find(({ id }) => id === entityId);
     const name = subject?.name ?? preferredName;
-    return name
-      ? entities.find((course) => course.name === lessonTitle(name))
-      : undefined;
+    return (
+      (subject === undefined
+        ? findEntityByName(entities, entityId)
+        : undefined) ??
+      (name
+        ? entities.find((course) => course.name === lessonTitle(name))
+        : undefined)
+    );
   }
   return (
     entities.find((entity) => entity.id === entityId) ??
+    findEntityByName(entities, entityId, view === 'classroom') ??
     entities.find((entity) => entity.name === preferredName)
   );
 };
