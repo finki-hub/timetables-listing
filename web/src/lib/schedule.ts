@@ -264,6 +264,31 @@ export const lessonTitle = (name: string) =>
 
 export type SearchOption = NamedEntity & { aliases?: string[] };
 
+const roomNumber = /(?:^|\s)(?<number>\d+)(?:\s|$)/u;
+const onlyDigits = /^\d+$/u;
+
+// A link may name the entity instead of giving its id, which changes between
+// timetable versions. A room may be named by its number alone ("117" for
+// "ЛАБ 117") when only one room has that number.
+export const findEntityByName = <T extends NamedEntity>(
+  entities: readonly T[],
+  value: null | string,
+  isRoom = false,
+): T | undefined => {
+  const target = normalizeSearch(value ?? '');
+  if (target === '') return undefined;
+  const byName = entities.find(
+    (entity) => normalizeSearch(entity.name) === target,
+  );
+  if (byName !== undefined || !isRoom || !onlyDigits.test(target)) {
+    return byName;
+  }
+  const numbered = entities.filter(
+    (entity) => roomNumber.exec(entity.name)?.groups?.['number'] === target,
+  );
+  return numbered.length === 1 ? numbered[0] : undefined;
+};
+
 export const matchesSearch = (entity: SearchOption, normalizedQuery: string) =>
   [entity.name, entity.short, ...(entity.aliases ?? [])].some((text) =>
     normalizeSearch(text).includes(normalizedQuery),
