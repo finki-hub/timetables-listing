@@ -5,6 +5,7 @@ import type { ViewMode } from '@/lib/types';
 
 import { ExamScheduleCard } from '@/components/ExamScheduleCard';
 import { ExamSessionsCard } from '@/components/ExamSessionsCard';
+import { HubFooter } from '@/components/HubFooter';
 import { PageTabs } from '@/components/PageTabs';
 import { SchedulePage } from '@/components/SchedulePage';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -83,7 +84,7 @@ const App = () => {
   };
 
   return (
-    <div className="app-shell min-h-screen bg-muted/40 dark:bg-background print:bg-background">
+    <div className="app-shell flex min-h-dvh flex-col bg-muted/40 dark:bg-background print:bg-background">
       <header className="border-b bg-background print:hidden">
         <div className="container mx-auto grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 md:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] 2xl:max-w-[1480px]">
           <div className="flex h-14 min-w-0 items-center gap-3">
@@ -156,6 +157,8 @@ const App = () => {
           ) : null}
         </div>
       </main>
+
+      <HubFooter />
     </div>
   );
 };

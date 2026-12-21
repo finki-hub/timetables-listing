@@ -127,7 +127,7 @@
   }
 
   body {
-    @apply min-h-screen bg-background text-foreground font-sans antialiased;
+    @apply min-h-dvh bg-background text-foreground font-sans antialiased;
     margin: 0;
   }
 
@@ -285,6 +285,11 @@
 /* Both desktop views share the same remaining height below the toolbar.
    Only the agenda's lessons scroll, independently of the picker. */
 @media screen and (min-width: 64rem) {
+  /* The full-height desktop views have no room for the Hub footer. */
+  .app-shell:has(.schedule-layout) .hub-footer {
+    display: none;
+  }
+
   .app-shell:has(.schedule-layout) {
     display: grid;
     height: 100dvh;
