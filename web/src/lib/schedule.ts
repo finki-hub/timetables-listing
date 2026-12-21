@@ -264,7 +264,7 @@ export const lessonTitle = (name: string) =>
 
 export type SearchOption = NamedEntity & { aliases?: string[] };
 
-const roomNumber = /(?:^|\s)(\d+)(?:\s|$)/u;
+const roomNumber = /(?:^|\s)(?<number>\d+)(?:\s|$)/u;
 const onlyDigits = /^\d+$/u;
 
 // A link may name the entity instead of giving its id, which changes between
