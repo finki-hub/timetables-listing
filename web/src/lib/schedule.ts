@@ -284,7 +284,7 @@ export const findEntityByName = <T extends NamedEntity>(
     return byName;
   }
   const numbered = entities.filter(
-    (entity) => roomNumber.exec(entity.name)?.groups?.number === target,
+    (entity) => roomNumber.exec(entity.name)?.groups?.['number'] === target,
   );
   return numbered.length === 1 ? numbered[0] : undefined;
 };
