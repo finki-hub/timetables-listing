@@ -11,6 +11,7 @@ const rooms = [
   { id: '2', name: '112 МФ', short: '' },
   { id: '3', name: '112 МФС', short: '' },
   { id: '4', name: '223', short: '' },
+  { id: '5', name: 'Б 2.1', short: '' },
 ];
 
 describe('findEntityByName', () => {
@@ -26,5 +27,6 @@ describe('findEntityByName', () => {
     expect(findEntityByName(rooms, '223', true)?.id).toBe('4');
     expect(findEntityByName(rooms, '112', true)).toBeUndefined();
     expect(findEntityByName(rooms, '117')).toBeUndefined();
+    expect(findEntityByName(rooms, '2', true)).toBeUndefined();
   });
 });

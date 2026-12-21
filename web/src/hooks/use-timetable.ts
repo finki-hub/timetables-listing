@@ -102,7 +102,7 @@ const resolveEntity = ({
     const name = subject?.name ?? preferredName;
     return (
       (subject === undefined
-        ? findEntityByName(entities, entityId)
+        ? findEntityByName(entities, entityId && lessonTitle(entityId))
         : undefined) ??
       (name
         ? entities.find((course) => course.name === lessonTitle(name))

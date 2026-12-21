@@ -264,7 +264,7 @@ export const lessonTitle = (name: string) =>
 
 export type SearchOption = NamedEntity & { aliases?: string[] };
 
-const roomNumber = /\d+/u;
+const roomNumber = /(?:^|\s)(\d+)(?:\s|$)/u;
 const onlyDigits = /^\d+$/u;
 
 // A link may name the entity instead of giving its id, which changes between
@@ -284,7 +284,7 @@ export const findEntityByName = <T extends NamedEntity>(
     return byName;
   }
   const numbered = entities.filter(
-    (entity) => roomNumber.exec(entity.name)?.[0] === target,
+    (entity) => roomNumber.exec(entity.name)?.[1] === target,
   );
   return numbered.length === 1 ? numbered[0] : undefined;
 };
