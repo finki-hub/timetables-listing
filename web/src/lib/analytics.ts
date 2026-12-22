@@ -271,7 +271,6 @@ const loadPostHog = async () => {
       },
       disable_conversations: true,
       disable_external_dependency_loading: true,
-      disable_product_tours: true,
       disable_session_recording: true,
       disable_surveys: true,
       disable_web_experiments: true,
