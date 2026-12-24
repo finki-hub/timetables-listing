@@ -81,7 +81,14 @@ const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
     const status = c.res.status;
     const clientKind = classifyClient(c.req.header('user-agent'));
 
-    if (!shouldCaptureRequest(c.req.method, status, clientKind)) {
+    // An address that is not part of the API is almost always a scanner.
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- routePath helper uses loose Context<any> signature.
+    const isUnknownRoute = status === 404 && routePath(c) === '/*';
+
+    if (
+      isUnknownRoute ||
+      !shouldCaptureRequest(c.req.method, status, clientKind)
+    ) {
       return;
     }
 

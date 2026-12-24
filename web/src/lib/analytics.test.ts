@@ -76,7 +76,6 @@ const safeProperties = {
 };
 
 const search = {
-  query: 'Б1',
   result_count: 0,
   search_attempt_id: ATTEMPT,
   trigger: 'input',
@@ -96,11 +95,11 @@ describe('sanitizeEvent', () => {
     expect(JSON.stringify(result)).not.toContain('secret');
   });
 
-  it('keeps a search with a trimmed and capped query', () => {
+  it('keeps a search without its text', () => {
     const result = sanitizeEvent(
       event('catalog_search', {
         ...search,
-        query: `  ${'а'.repeat(80)}  `,
+        query: 'secret',
         result_count: 3,
       }),
       REVISION,
@@ -108,7 +107,6 @@ describe('sanitizeEvent', () => {
 
     expect(result?.properties).toEqual({
       ...safeProperties,
-      query: 'а'.repeat(64),
       result_count: 3,
       search_attempt_id: ATTEMPT,
       trigger: 'input',
@@ -124,11 +122,6 @@ describe('sanitizeEvent', () => {
     ).toBeNull();
     expect(
       sanitizeEvent(event('catalog_search', { ...search, trigger: 'other' })),
-    ).toBeNull();
-    expect(
-      sanitizeEvent(
-        event('catalog_search', { ...search, query: ' '.repeat(3) }),
-      ),
     ).toBeNull();
     expect(
       sanitizeEvent(

@@ -38,9 +38,13 @@ const env = {
 const sent: Sent[] = [];
 const pending: Array<Promise<unknown>> = [];
 
-const request = async (method: string, userAgent?: string) => {
+const request = async (
+  method: string,
+  userAgent?: string,
+  path = '/timetables',
+) => {
   const response = await worker.fetch(
-    new Request('https://timetables-api.finki-hub.com/timetables', {
+    new Request(`https://timetables-api.finki-hub.com${path}`, {
       headers: userAgent === undefined ? {} : { 'user-agent': userAgent },
       method,
     }),
@@ -228,6 +232,13 @@ describe('Worker analytics', () => {
     const response = await request('OPTIONS');
 
     expect(response.status).toBe(204);
+    expect(sent).toHaveLength(0);
+  });
+
+  it('skips addresses that are not part of the API', async () => {
+    const response = await request('GET', CHROME, '/wp-login.php');
+
+    expect(response.status).toBe(404);
     expect(sent).toHaveLength(0);
   });
 

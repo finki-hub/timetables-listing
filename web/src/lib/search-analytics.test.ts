@@ -43,7 +43,6 @@ describe('createSearchAnalytics', () => {
 
     expect(rest).toHaveLength(0);
     expect(search).toEqual({
-      query: 'Б1',
       result_count: 3,
       search_attempt_id: search?.['search_attempt_id'],
       trigger: 'input',
