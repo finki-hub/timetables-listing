@@ -18,7 +18,7 @@ vi.mock('@/sources.js', () => ({
 
 const { default: worker } = await import('@/index.js');
 const { appRevision } = await import('@/analytics.js');
-const { loadTimetableList } = await import('@/sources.js');
+const { loadTimetableList, refreshArchive } = await import('@/sources.js');
 
 const CHROME =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
@@ -58,6 +58,16 @@ const request = async (method: string, userAgent?: string) => {
   return response;
 };
 
+const runSchedule = async () => {
+  worker.scheduled({} as never, env, {
+    waitUntil: (promise: Promise<unknown>) => {
+      pending.push(promise);
+    },
+  } as never);
+
+  await Promise.all(pending.splice(0));
+};
+
 beforeEach(() => {
   sent.length = 0;
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -83,6 +93,42 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe('Scheduled archive refresh', () => {
+  it('reports a successful run', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    await runSchedule();
+
+    expect(sent).toMatchObject([
+      {
+        event: 'archive_refresh',
+        properties: { outcome: 'ok', service: 'timetables-api' },
+      },
+    ]);
+    expect(sent[0]?.properties.duration_ms).toBeTypeOf('number');
+  });
+
+  it('reports a failed run by type only', async () => {
+    vi.mocked(refreshArchive).mockRejectedValueOnce(
+      new TypeError('secret upstream detail'),
+    );
+    await runSchedule();
+
+    expect(sent).toMatchObject([
+      {
+        event: '$exception',
+        properties: {
+          $exception_fingerprint: 'TypeError:scheduled:archive_refresh',
+          $exception_list: [{ type: 'TypeError' }],
+          route: 'scheduled:archive_refresh',
+        },
+      },
+      { event: 'archive_refresh', properties: { outcome: 'error' } },
+    ]);
+    expect(sent[0]?.properties).not.toHaveProperty('client_kind');
+    expect(JSON.stringify(sent)).not.toContain('secret upstream detail');
+  });
 });
 
 describe('Worker analytics', () => {

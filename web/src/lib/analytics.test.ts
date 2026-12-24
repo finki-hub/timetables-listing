@@ -88,7 +88,7 @@ describe('sanitizeEvent', () => {
 
     expect(result).toEqual({
       event: '$pageview',
-      properties: safeProperties,
+      properties: { ...safeProperties, referrer_kind: 'direct' },
       // eslint-disable-next-line unicorn/prefer-temporal -- PostHog uses Date timestamps.
       timestamp: new Date(TIMESTAMP),
       uuid: UUID,
@@ -174,7 +174,7 @@ describe('sanitizeEvent', () => {
     expect(JSON.stringify(result)).not.toContain('secret');
   });
 
-  it('drops unknown and exception events', () => {
+  it('drops unknown and malformed exception events', () => {
     expect(sanitizeEvent(event('$exception', {}))).toBeNull();
     expect(sanitizeEvent(event('$autocapture', {}))).toBeNull();
     expect(sanitizeEvent(event('$set', {}))).toBeNull();

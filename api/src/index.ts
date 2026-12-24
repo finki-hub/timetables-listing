@@ -5,6 +5,7 @@ import { routePath } from 'hono/route';
 import type { Env } from '@/env.js';
 
 import {
+  captureArchiveRefresh,
   captureException,
   captureQueryZeroResults,
   captureRequestCompleted,
@@ -21,6 +22,8 @@ import { validate } from '@/utils.js';
 
 const CACHE_BASE = 'https://timetables-api.finki-hub.com';
 const SERVICE_NAME = 'timetables-api';
+// Stands in for the route on errors of the scheduled refresh.
+const REFRESH_ROUTE = 'scheduled:archive_refresh';
 
 const toOutcome = (status: number): 'client_error' | 'ok' | 'server_error' => {
   const errorOutcome = status >= 500 ? 'server_error' : 'client_error';
@@ -189,12 +192,28 @@ const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
     },
   );
 
-const refresh = async (bucket: R2Bucket): Promise<void> => {
+const refresh = async (env: Env): Promise<void> => {
+  const start = Date.now();
+  let outcome: 'error' | 'ok' = 'ok';
+
   try {
-    console.log('Archive refreshed', await refreshArchive(bucket));
+    console.log('Archive refreshed', await refreshArchive(env.ARCHIVE));
   } catch (error) {
     console.error('Archive refresh failed', error);
+    outcome = 'error';
+    await captureException(env, {
+      route: REFRESH_ROUTE,
+      service: SERVICE_NAME,
+      type: error instanceof Error ? error.constructor.name : 'Error',
+    });
   }
+
+  await captureArchiveRefresh(env, {
+    // eslint-disable-next-line camelcase -- PostHog property names are snake_case.
+    duration_ms: Date.now() - start,
+    outcome,
+    service: SERVICE_NAME,
+  });
 };
 
 export default {
@@ -203,6 +222,6 @@ export default {
   // a few not archived yet, so old timetables are kept even if no one
   // requests them before EduPage drops them.
   scheduled: (_controller, env, context) => {
-    context.waitUntil(refresh(env.ARCHIVE));
+    context.waitUntil(refresh(env));
   },
 } satisfies ExportedHandler<Env>;

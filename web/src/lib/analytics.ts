@@ -1,6 +1,12 @@
 /* eslint-disable camelcase -- PostHog option and property names are snake_case. */
 import type { CaptureResult, PostHog } from 'posthog-js';
 
+import {
+  exceptionDimensions,
+  observeErrors,
+  pageviewReferrerKind,
+} from '@/lib/browser-telemetry';
+
 const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com';
 
 // posthog-js is most of the bundle, so it is loaded in its own chunk after the
@@ -14,6 +20,7 @@ const posthogHost =
     ? configuredHost
     : DEFAULT_POSTHOG_HOST;
 
+const SERVICE = 'timetables-listing';
 const ANALYTICS_SCHEMA_VERSION = 2;
 const MAX_QUERY_LENGTH = 64;
 const MAX_STRING_LENGTH = 64;
@@ -113,8 +120,10 @@ const eventDimensions = (
   input: Properties,
 ): null | Properties => {
   switch (event) {
+    case '$exception':
+      return exceptionDimensions(input, SERVICE);
     case '$pageview':
-      return {};
+      return { referrer_kind: pageviewReferrerKind(input['navigation_type']) };
     case '$web_vitals':
       return webVitalsDimensions(input);
     case 'calendar_exported':
@@ -203,7 +212,7 @@ export const sanitizeEvent = (
     $geoip_disable: true,
     $process_person_profile: false,
     analytics_schema_version: ANALYTICS_SCHEMA_VERSION,
-    service: 'timetables-listing',
+    service: SERVICE,
     ...(buildRevision !== undefined && { app_revision: buildRevision }),
   };
   const timestamp =
@@ -244,12 +253,21 @@ const captureSafely = (
   }
 };
 
+// Bundled because external scripts are never loaded (see below). A failure
+// only loses web vitals, not the rest of the analytics.
+const loadWebVitals = async () => {
+  try {
+    await import('posthog-js/dist/web-vitals');
+  } catch {
+    // Web vitals are optional.
+  }
+};
+
 const loadPostHog = async () => {
   try {
     const [{ posthog }] = await Promise.all([
       import('posthog-js'),
-      // Bundled because external scripts are never loaded (see below).
-      import('posthog-js/dist/web-vitals'),
+      loadWebVitals(),
     ]);
 
     posthog.init(posthogKey, {
@@ -259,7 +277,7 @@ const loadPostHog = async () => {
       autocapture: false,
       before_send: (event) => sanitizeEvent(event),
       capture_dead_clicks: false,
-      // Exception messages and stacks cannot be sanitized.
+      // The SDK would send messages; browser-telemetry.ts reports errors without.
       capture_exceptions: false,
       capture_heatmaps: false,
       capture_pageleave: false,
@@ -294,14 +312,6 @@ const loadPostHog = async () => {
   }
 };
 
-export const initAnalytics = (): void => {
-  if (posthogKey.length === 0) {
-    return;
-  }
-
-  sdk.loading ??= loadPostHog();
-};
-
 export const captureEvent = (event: string, properties?: Properties): void => {
   if (posthogKey.length === 0) {
     return;
@@ -313,4 +323,13 @@ export const captureEvent = (event: string, properties?: Properties): void => {
     // eslint-disable-next-line unicorn/prefer-temporal -- PostHog requires a Date timestamp.
     pendingEvents.push({ event, properties, timestamp: new Date() });
   }
+};
+
+export const initAnalytics = (): void => {
+  if (posthogKey.length === 0 || sdk.loading) {
+    return;
+  }
+
+  sdk.loading = loadPostHog();
+  observeErrors(captureEvent, SERVICE);
 };
