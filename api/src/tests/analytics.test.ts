@@ -18,7 +18,8 @@ vi.mock('@/sources.js', () => ({
 
 const { default: worker } = await import('@/index.js');
 const { appRevision } = await import('@/analytics.js');
-const { loadTimetableList, refreshArchive } = await import('@/sources.js');
+const { loadTimetable, loadTimetableList, refreshArchive } =
+  await import('@/sources.js');
 
 const CHROME =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
@@ -233,6 +234,27 @@ describe('Worker analytics', () => {
 
     expect(response.status).toBe(204);
     expect(sent).toHaveLength(0);
+  });
+
+  it('reports the endpoint of completed requests, also of a missing timetable', async () => {
+    vi.mocked(loadTimetableList).mockResolvedValueOnce({
+      source: 'edupage',
+      timetables: [],
+    });
+    vi.mocked(loadTimetable).mockResolvedValueOnce({
+      error: 'Timetable does not exist',
+      status: 404,
+    });
+
+    await request('GET', CHROME);
+    await request('GET', CHROME, '/timetables/987654321');
+
+    expect(
+      sent.filter((item) => item.event === 'request_completed'),
+    ).toMatchObject([
+      { properties: { route: '/timetables', status: 200 } },
+      { properties: { route: '/timetables/:id', status: 404 } },
+    ]);
   });
 
   it('skips addresses that are not part of the API', async () => {

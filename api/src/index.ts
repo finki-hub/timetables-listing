@@ -81,9 +81,12 @@ const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
     const status = c.res.status;
     const clientKind = classifyClient(c.req.header('user-agent'));
 
-    // An address that is not part of the API is almost always a scanner.
+    // The last matched route: the current one is this middleware's own `/*`,
+    // which is also the last when no endpoint matched.
     // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- routePath helper uses loose Context<any> signature.
-    const isUnknownRoute = status === 404 && routePath(c) === '/*';
+    const route = routePath(c, -1);
+    // An address that is not part of the API is almost always a scanner.
+    const isUnknownRoute = status === 404 && route === '/*';
 
     if (
       isUnknownRoute ||
@@ -107,8 +110,7 @@ const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
         outcome: toOutcome(status),
         // eslint-disable-next-line camelcase -- PostHog property names are snake_case.
         result_count: resultCount,
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- routePath helper uses loose Context<any> signature.
-        route: routePath(c),
+        route,
         service: SERVICE_NAME,
         status,
       }),
