@@ -22,7 +22,6 @@ const posthogHost =
 
 const SERVICE = 'timetables-listing';
 const ANALYTICS_SCHEMA_VERSION = 2;
-const MAX_QUERY_LENGTH = 64;
 const MAX_STRING_LENGTH = 64;
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/u;
@@ -48,24 +47,19 @@ const stripQueryAndHash = (value: string): string => {
   return end === -1 ? value : value.slice(0, end);
 };
 
-export const trimQuery = (query: string): string =>
-  query.trim().slice(0, MAX_QUERY_LENGTH);
-
 const appRevision = (revision: unknown): string | undefined =>
   typeof revision === 'string' && REVISION.test(revision)
     ? revision
     : undefined;
 
+// Never the search text, which can hold a name.
 const searchDimensions = (input: Properties): null | Properties => {
-  const query =
-    typeof input['query'] === 'string' ? trimQuery(input['query']) : '';
   const trigger = input['trigger'];
   const attempt = input['search_attempt_id'];
 
   if (
     typeof trigger !== 'string' ||
     typeof attempt !== 'string' ||
-    query.length === 0 ||
     !SEARCH_TRIGGERS.has(trigger) ||
     !UUID.test(attempt) ||
     !isCount(input['result_count'])
@@ -74,7 +68,6 @@ const searchDimensions = (input: Properties): null | Properties => {
   }
 
   return {
-    query,
     result_count: input['result_count'],
     search_attempt_id: attempt,
     trigger,

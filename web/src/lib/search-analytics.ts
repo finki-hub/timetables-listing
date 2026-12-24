@@ -1,7 +1,7 @@
 /* eslint-disable camelcase -- PostHog property names are snake_case. */
 import { useEffect, useState } from 'react';
 
-import { captureEvent, trimQuery } from '@/lib/analytics';
+import { captureEvent } from '@/lib/analytics';
 
 export const SEARCH_SETTLE_MS = 500;
 
@@ -57,7 +57,6 @@ export const createSearchAnalytics = (capture: Capture = captureEvent) => {
     settled = { count, id, query, scope };
 
     const properties = {
-      query: trimQuery(query),
       result_count: count,
       search_attempt_id: id,
       trigger,
