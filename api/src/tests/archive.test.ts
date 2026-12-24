@@ -451,4 +451,36 @@ describe('Failed refresh', () => {
       expect(bucket.keys()).toContain('timetables/30/latest.json');
     },
   );
+
+  it('fails a refresh with an empty listing and nothing archived', async () => {
+    stubEduPage(() => respond(listing()));
+
+    await expect(
+      refreshArchive(asBucket(new MemoryBucket())),
+    ).rejects.toMatchObject({ name: 'ListingUnavailableError' });
+  });
+
+  it('fails a refresh when EduPage fails for one timetable, after the others', async () => {
+    const bucket = new MemoryBucket();
+
+    let requested = 0;
+
+    stubEduPage((url) => {
+      if (url.includes('ttviewer'))
+        return respond(listing(['31', false], ['32', false]));
+
+      requested += 1;
+
+      return respond(
+        requested === 1 ? { r: { error: 'Server error' } } : timetablePayload(),
+      );
+    });
+
+    await expect(refreshArchive(asBucket(bucket))).rejects.toMatchObject({
+      name: 'TimetableUnavailableError',
+    });
+    expect(
+      bucket.keys().filter((key) => key.endsWith('/latest.json')),
+    ).toHaveLength(1);
+  });
 });

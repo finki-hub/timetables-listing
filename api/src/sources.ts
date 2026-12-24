@@ -187,9 +187,13 @@ class ListingUnavailableError extends Error {
   override name = 'ListingUnavailableError';
 }
 
+class TimetableUnavailableError extends Error {
+  override name = 'TimetableUnavailableError';
+}
+
 // The scheduled refresh: archive the listing, every visible timetable and
 // a few of the timetables not archived yet. Rejects when EduPage gave no
-// listing, or, once everything was tried, when a write failed.
+// listing, or, once everything was tried, when a write or a timetable failed.
 export const refreshArchive = async (bucket: R2Bucket): Promise<string[]> => {
   const tasks: Array<Promise<boolean>> = [];
   const defer: Defer = (task) => {
@@ -199,7 +203,7 @@ export const refreshArchive = async (bucket: R2Bucket): Promise<string[]> => {
 
   const writes = await Promise.all(tasks);
 
-  if (source === 'archive') {
+  if (source === 'archive' || timetables.length === 0) {
     throw new ListingUnavailableError('EduPage gave no listing');
   }
 
@@ -211,6 +215,7 @@ export const refreshArchive = async (bucket: R2Bucket): Promise<string[]> => {
     .map((item) => item.id);
 
   const refreshed: string[] = [];
+  let unavailable = 0;
 
   for (const id of [...visible.map((item) => item.id), ...missing]) {
     tasks.length = 0;
@@ -219,6 +224,7 @@ export const refreshArchive = async (bucket: R2Bucket): Promise<string[]> => {
 
     writes.push(...(await Promise.all(tasks)));
 
+    if ('error' in result && result.status === 502) unavailable += 1;
     if ('timetable' in result && result.source === 'edupage') {
       refreshed.push(id);
     }
@@ -226,6 +232,9 @@ export const refreshArchive = async (bucket: R2Bucket): Promise<string[]> => {
 
   if (writes.includes(false))
     throw new ArchiveWriteError('An archive write failed');
+
+  if (unavailable > 0)
+    throw new TimetableUnavailableError('EduPage failed for a timetable');
 
   return refreshed;
 };
