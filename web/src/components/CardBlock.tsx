@@ -182,7 +182,15 @@ const EntityLinks = ({
         view === 'teacher' && 'order-first',
       )}
     >
-      <span className="shrink-0">{icon}</span>
+      <span
+        className={cn(
+          'shrink-0',
+          // Matches the padding that makes the names easier to tap.
+          onNavigate && 'pointer-coarse:pt-1',
+        )}
+      >
+        {icon}
+      </span>
       {onNavigate ? (
         <span className="flex min-w-0 flex-wrap gap-x-1.5">
           {entities.map((entity) => (

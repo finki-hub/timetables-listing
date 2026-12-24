@@ -156,7 +156,7 @@ const ExamScheduleCard = () => {
         </div>
       </CardHeader>
       <CardContent className="space-y-4 px-4 pb-6 pt-4 sm:px-6">
-        <div className="grid gap-2 sm:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
           <Select
             disabled={sessions.isLoading}
             onValueChange={(value) => {
