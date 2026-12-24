@@ -86,12 +86,15 @@ const DayList = ({ days }: { days: ExamDay[] }) => (
   </div>
 );
 
+const SKELETON_ROWS = Array.from({ length: 12 }, (_, row) => row);
+
+// A screen tall, so that the longer list does not push the next card down.
 const ExamsSkeleton = () => (
   <div
     aria-hidden="true"
-    className="space-y-3"
+    className="min-h-dvh space-y-3"
   >
-    {[0, 1, 2, 3].map((row) => (
+    {SKELETON_ROWS.map((row) => (
       <Skeleton
         className="h-9 w-full"
         key={row}

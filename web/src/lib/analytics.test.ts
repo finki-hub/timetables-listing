@@ -83,16 +83,28 @@ const search = {
 
 describe('sanitizeEvent', () => {
   it('keeps only allowlisted SDK properties on a pageview', () => {
-    const result = sanitizeEvent(event('$pageview', {}), REVISION);
+    const result = sanitizeEvent(
+      event('$pageview', { section: 'sessions' }),
+      REVISION,
+    );
 
     expect(result).toEqual({
       event: '$pageview',
-      properties: { ...safeProperties, referrer_kind: 'direct' },
+      properties: {
+        ...safeProperties,
+        referrer_kind: 'direct',
+        section: 'sessions',
+      },
       // eslint-disable-next-line unicorn/prefer-temporal -- PostHog uses Date timestamps.
       timestamp: new Date(TIMESTAMP),
       uuid: UUID,
     });
     expect(JSON.stringify(result)).not.toContain('secret');
+  });
+
+  it('drops a pageview without a known section', () => {
+    expect(sanitizeEvent(event('$pageview', {}))).toBeNull();
+    expect(sanitizeEvent(event('$pageview', { section: 'secret' }))).toBeNull();
   });
 
   it('keeps a search without its text', () => {
@@ -175,8 +187,11 @@ describe('sanitizeEvent', () => {
   });
 
   it('omits an invalid app revision', () => {
-    const invalid = sanitizeEvent(event('$pageview', {}), 'main');
-    const missing = sanitizeEvent(event('$pageview', {}), null);
+    const invalid = sanitizeEvent(
+      event('$pageview', { section: 'my' }),
+      'main',
+    );
+    const missing = sanitizeEvent(event('$pageview', { section: 'my' }), null);
 
     expect(invalid?.properties).not.toHaveProperty('app_revision');
     expect(missing?.properties).not.toHaveProperty('app_revision');

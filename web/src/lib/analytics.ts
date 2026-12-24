@@ -1,6 +1,8 @@
 /* eslint-disable camelcase -- PostHog option and property names are snake_case. */
 import type { CaptureResult, PostHog } from 'posthog-js';
 
+import type { AppPage } from '@/hooks/use-url-state';
+
 import {
   exceptionDimensions,
   observeErrors,
@@ -28,6 +30,11 @@ const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/u;
 const REVISION = /^[\da-f]{40}$/u;
 const QUERY_OR_HASH = /[#?]/u;
 
+const PAGES = new Set<unknown>([
+  'my',
+  'sessions',
+  'timetables',
+] satisfies AppPage[]);
 const SEARCH_TRIGGERS = new Set(['data_update', 'input']);
 const WEB_VITALS = ['CLS', 'FCP', 'INP', 'LCP'];
 
@@ -116,7 +123,12 @@ const eventDimensions = (
     case '$exception':
       return exceptionDimensions(input, SERVICE);
     case '$pageview':
-      return { referrer_kind: pageviewReferrerKind(input['navigation_type']) };
+      return PAGES.has(input['section'])
+        ? {
+            referrer_kind: pageviewReferrerKind(input['navigation_type']),
+            section: input['section'],
+          }
+        : null;
     case '$web_vitals':
       return webVitalsDimensions(input);
     case 'calendar_exported':
@@ -274,7 +286,9 @@ const loadPostHog = async () => {
       capture_exceptions: false,
       capture_heatmaps: false,
       capture_pageleave: false,
-      capture_pageview: 'history_change',
+      // The pages differ only in the query, which the SDK would not notice or
+      // would report on every selection; see capturePageview.
+      capture_pageview: false,
       capture_performance: {
         network_timing: false,
         web_vitals: true,
@@ -316,6 +330,23 @@ export const captureEvent = (event: string, properties?: Properties): void => {
     // eslint-disable-next-line unicorn/prefer-temporal -- PostHog requires a Date timestamp.
     pendingEvents.push({ event, properties, timestamp: new Date() });
   }
+};
+
+const lastView: { page: AppPage | null } = { page: null };
+
+// One view for the page a visit starts on and one for each page opened after.
+export const capturePageview = (page: AppPage): void => {
+  if (page === lastView.page) {
+    return;
+  }
+
+  const isFirst = lastView.page === null;
+
+  lastView.page = page;
+  captureEvent('$pageview', {
+    section: page,
+    ...(!isFirst && { navigation_type: 'pushState' }),
+  });
 };
 
 export const initAnalytics = (): void => {
