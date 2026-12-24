@@ -100,7 +100,7 @@ const App = () => {
                 src="/logo.png"
               />
             </a>
-            <h1 className="min-w-0 flex-1 truncate text-base font-bold tracking-tight sm:text-lg">
+            <h1 className="min-w-0 flex-1 text-base leading-tight font-bold tracking-tight sm:text-lg">
               ФИНКИ Хаб / Распореди
             </h1>
           </div>
