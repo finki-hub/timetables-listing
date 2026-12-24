@@ -14,6 +14,7 @@ import { useMySchedule } from '@/hooks/use-my-schedule';
 import { useNow } from '@/hooks/use-now';
 import { useTimetable } from '@/hooks/use-timetable';
 import { useUrlState } from '@/hooks/use-url-state';
+import { capturePageview } from '@/lib/analytics';
 import { updateCanonicalUrl } from '@/lib/page-metadata';
 import { readLastSelection, writeLastSelection } from '@/lib/preferences';
 import { skopjeNow } from '@/lib/schedule';
@@ -66,6 +67,7 @@ const App = () => {
 
   useEffect(() => {
     updateCanonicalUrl(urlState.page, document);
+    capturePageview(urlState.page);
   }, [urlState.page]);
 
   const searchAnalytics = useSearchAnalytics({
