@@ -373,6 +373,7 @@ describe('native V8 stacks', () => {
     changed.message = 'changed';
     fail(named);
     fail(changed);
+    fail(errorWith(`yx\n    at secret (${FILE}:1:1)`, 'x'));
 
     expect(events).toEqual([]);
   });
