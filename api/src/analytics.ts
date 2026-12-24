@@ -8,8 +8,15 @@ const REVISION = /^[a-f0-9]{40}$/u;
 const DISTINCT_ID = 'timetables-api-worker';
 const SEND_TIMEOUT_MS = 5_000;
 
+type ArchiveRefreshProperties = {
+  duration_ms: number;
+  outcome: 'error' | 'ok';
+  service: string;
+};
+
 type ExceptionProperties = {
-  client_kind: ClientKind;
+  // Absent for a scheduled run, which has no client.
+  client_kind?: ClientKind;
   route: string;
   service: string;
   type: string;
@@ -78,6 +85,12 @@ const sendEvent = async (
   }
 };
 
+// One event per scheduled archive refresh.
+export const captureArchiveRefresh = (
+  env: Env,
+  properties: ArchiveRefreshProperties,
+): Promise<void> => sendEvent(env, 'archive_refresh', properties);
+
 export const captureQueryZeroResults = (
   env: Env,
   { route, service }: ZeroResultsProperties,
@@ -99,7 +112,7 @@ export const captureException = (
       { mechanism: { handled: false, synthetic: false }, type },
     ],
     // eslint-disable-next-line camelcase -- PostHog property names are snake_case.
-    client_kind,
+    ...(client_kind !== undefined && { client_kind }),
     route,
     service,
   });

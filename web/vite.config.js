@@ -6,7 +6,9 @@ import { fileURLToPath, URL } from 'node:url';
 
 import { buildRevision } from '../scripts/build-revision.mjs';
 
-const posthogModulePattern = /[/\\]node_modules[/\\]posthog-js[/\\]/u;
+// Without web vitals, whose failed download must not stop the SDK.
+const posthogModulePattern =
+  /[/\\]node_modules[/\\]posthog-js[/\\](?!dist[/\\]web-vitals)/u;
 
 // Cloudflare Pages serves 404.html with a 404 status for unknown paths
 // instead of falling back to index.html with a 200.
