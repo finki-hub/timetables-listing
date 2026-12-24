@@ -1,5 +1,6 @@
 import {
   BookOpenIcon,
+  CalendarClockIcon,
   CreditCardIcon,
   GraduationCapIcon,
   MessagesSquareIcon,
@@ -13,6 +14,11 @@ const GITHUB_URL = 'https://github.com/finki-hub';
 
 // Sorted by their Macedonian names, the only language of this site.
 const platforms = [
+  {
+    href: 'https://dalieispitna.finki-hub.com',
+    icon: CalendarClockIcon,
+    label: 'Испити',
+  },
   {
     href: 'https://courses.finki-hub.com',
     icon: BookOpenIcon,
