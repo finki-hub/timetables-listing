@@ -194,24 +194,30 @@ const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
 
 const refresh = async (env: Env): Promise<void> => {
   const start = Date.now();
-  let outcome: 'error' | 'ok' = 'ok';
+  let failure: string | undefined;
 
   try {
     console.log('Archive refreshed', await refreshArchive(env.ARCHIVE));
   } catch (error) {
     console.error('Archive refresh failed', error);
-    outcome = 'error';
+    failure = error instanceof Error ? error.constructor.name : 'Error';
+  }
+
+  // Measured before anything is sent, so it covers the refresh alone.
+  const duration = Date.now() - start;
+
+  if (failure !== undefined) {
     await captureException(env, {
       route: REFRESH_ROUTE,
       service: SERVICE_NAME,
-      type: error instanceof Error ? error.constructor.name : 'Error',
+      type: failure,
     });
   }
 
   await captureArchiveRefresh(env, {
     // eslint-disable-next-line camelcase -- PostHog property names are snake_case.
-    duration_ms: Date.now() - start,
-    outcome,
+    duration_ms: duration,
+    outcome: failure === undefined ? 'ok' : 'error',
     service: SERVICE_NAME,
   });
 };

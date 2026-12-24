@@ -17,17 +17,22 @@ import {
 
 // Runs an archive write without failing the response; on a request it is
 // handed to waitUntil, in the scheduled refresh it is awaited.
-export type Defer = (task: Promise<unknown>) => void;
+export type Defer = (task: Promise<boolean>) => void;
 
 // Where a response came from: EduPage, or the archive when EduPage failed
 // or no longer has the timetable.
 export type Source = 'archive' | 'edupage';
 
-const logged = async (task: Promise<unknown>): Promise<void> => {
+// Resolves to whether the write succeeded, which only the refresh reads.
+const logged = async (task: Promise<unknown>): Promise<boolean> => {
   try {
     await task;
+
+    return true;
   } catch (error) {
     console.error('Archive write failed', error);
+
+    return false;
   }
 };
 
@@ -174,18 +179,29 @@ export const loadTimetable = async (
 // limit of 50.
 const BACKFILL_PER_RUN = 2;
 
+class ArchiveWriteError extends Error {
+  override name = 'ArchiveWriteError';
+}
+
+class ListingUnavailableError extends Error {
+  override name = 'ListingUnavailableError';
+}
+
 // The scheduled refresh: archive the listing, every visible timetable and
-// a few of the timetables not archived yet.
+// a few of the timetables not archived yet. Rejects when EduPage gave no
+// listing, or, once everything was tried, when a write failed.
 export const refreshArchive = async (bucket: R2Bucket): Promise<string[]> => {
-  const tasks: Array<Promise<unknown>> = [];
+  const tasks: Array<Promise<boolean>> = [];
   const defer: Defer = (task) => {
     tasks.push(task);
   };
   const { source, timetables } = await loadTimetableList(bucket, defer);
 
-  await Promise.all(tasks);
+  const writes = await Promise.all(tasks);
 
-  if (source === 'archive') return [];
+  if (source === 'archive') {
+    throw new ListingUnavailableError('EduPage gave no listing');
+  }
 
   const visible = timetables.filter((item) => !item.hidden);
   const archived = await archivedTimetableIds(bucket);
@@ -201,12 +217,15 @@ export const refreshArchive = async (bucket: R2Bucket): Promise<string[]> => {
 
     const result = await loadTimetable(bucket, id, defer);
 
-    await Promise.all(tasks);
+    writes.push(...(await Promise.all(tasks)));
 
     if ('timetable' in result && result.source === 'edupage') {
       refreshed.push(id);
     }
   }
+
+  if (writes.includes(false))
+    throw new ArchiveWriteError('An archive write failed');
 
   return refreshed;
 };

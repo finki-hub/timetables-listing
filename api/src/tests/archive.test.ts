@@ -189,6 +189,7 @@ const missing = { r: { error: 'Timetable does not exist' } };
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('Archive', () => {
@@ -398,4 +399,56 @@ describe('Sources', () => {
       '27',
     ]);
   });
+});
+
+describe('Failed refresh', () => {
+  it('fails a refresh served from the archive, archiving nothing', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const bucket = new MemoryBucket();
+    const first = collect();
+
+    stubEduPage(() => respond(listing(['31', false])));
+    await loadTimetableList(asBucket(bucket), first.defer);
+    await first.settle();
+
+    const before = bucket.keys();
+
+    for (const outage of [
+      () => Promise.reject(new Error('offline')),
+      () => respond(listing()),
+    ]) {
+      stubEduPage(outage);
+
+      await expect(refreshArchive(asBucket(bucket))).rejects.toMatchObject({
+        name: 'ListingUnavailableError',
+      });
+    }
+
+    expect(bucket.keys()).toEqual(before);
+  });
+
+  it.each(['list.json', 'timetables/31/latest.json'])(
+    'fails a refresh that could not write %s, after the other writes',
+    async (failing) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const bucket = new MemoryBucket();
+      const put = bucket.put.bind(bucket);
+
+      vi.spyOn(bucket, 'put').mockImplementation((key, text, options) =>
+        key === failing
+          ? Promise.reject(new Error('R2 is down'))
+          : put(key, text, options),
+      );
+      stubEduPage((url) =>
+        url.includes('ttviewer')
+          ? respond(listing(['31', false], ['30', true]))
+          : respond(timetablePayload()),
+      );
+
+      await expect(refreshArchive(asBucket(bucket))).rejects.toMatchObject({
+        name: 'ArchiveWriteError',
+      });
+      expect(bucket.keys()).toContain('timetables/30/latest.json');
+    },
+  );
 });

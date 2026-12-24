@@ -131,6 +131,31 @@ describe('Scheduled archive refresh', () => {
   });
 });
 
+describe('Scheduled refresh duration', () => {
+  it('leaves out the time spent sending analytics', async () => {
+    let now = 0;
+
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    vi.mocked(refreshArchive).mockImplementationOnce(() => {
+      now += 7;
+
+      return Promise.reject(new TypeError('failed'));
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init: { body: string }) => {
+        now += 5_000;
+        sent.push(JSON.parse(init.body) as Sent);
+
+        return Promise.resolve(new Response(null, { status: 200 }));
+      }),
+    );
+    await runSchedule();
+
+    expect(sent[1]?.properties.duration_ms).toBe(7);
+  });
+});
+
 describe('Worker analytics', () => {
   it('reports handler errors as $exception without the message', async () => {
     const response = await request('GET');

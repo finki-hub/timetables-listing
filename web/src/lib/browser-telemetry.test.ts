@@ -11,14 +11,28 @@ import {
 const ORIGIN = 'https://app.finki-hub.com';
 const FILE = `${ORIGIN}/assets/index-B1c2D3e4.js`;
 
-const errorWith = (stack: string) => {
-  const error = new Error('secret');
+const errorWith = (stack: string, message = 'secret') => {
+  const error = new Error(message);
   Object.defineProperties(error, {
     name: { value: 'TypeError' },
     stack: { value: stack },
   });
   return error;
 };
+
+const framesOf = (event: unknown) =>
+  (
+    event as {
+      $exception_list: Array<{
+        stacktrace: { frames: Array<Record<string, unknown>> };
+      }>;
+    }
+  ).$exception_list[0]?.stacktrace.frames.map((frame) => [
+    frame['function'],
+    frame['filename'],
+    frame['lineno'],
+    frame['colno'],
+  ]);
 
 const observe = () => {
   const events: Array<Record<string, unknown>> = [];
@@ -27,7 +41,6 @@ const observe = () => {
     (event, properties) => {
       events.push({ event, ...properties });
     },
-    'app',
     {
       origin: ORIGIN,
       source: {
@@ -145,13 +158,63 @@ describe('observeErrors', () => {
     ]);
   });
 
-  it('sends one event per fingerprint, ten per page load, until stopped', () => {
-    const { events, fail, listeners, stop } = observe();
-    for (let index = 0; index < 20; index += 1) {
-      const stack = `Error: x\n    at f${String(index)} (${FILE}:1:2)`;
-      fail(errorWith(stack));
-      fail(errorWith(stack));
+  it('keeps frames that contain the message', () => {
+    const { events, fail } = observe();
+    const stack = `httpSave@${FILE}:1:20\nrun@${FILE}:5:6`;
+    for (const message of ['assets', 'httpSave', FILE]) {
+      const { events: own, fail: failOwn } = observe();
+      failOwn(errorWith(stack, message));
+      expect(framesOf(own[0])).toEqual([
+        ['run', FILE, 5, 6],
+        ['httpSave', FILE, 1, 20],
+      ]);
     }
+    fail(errorWith(`TypeError: a\n    at httpRequest (${FILE}:1:2)`, 'a'));
+
+    expect(framesOf(events[0])).toEqual([['httpRequest', FILE, 1, 2]]);
+  });
+
+  it('never reads a frame from the message', () => {
+    const { events, fail } = observe();
+    const message = `a\n    at secret (${FILE}:1:2)`;
+    fail(errorWith(`Error: ${message}\n    at f (${FILE}:3:4)`, message));
+
+    expect(framesOf(events[0])).toEqual([['f', FILE, 3, 4]]);
+  });
+
+  it('gives anonymous functions no name', () => {
+    const { events, fail } = observe();
+    fail(errorWith(`Error: secret\n    at async ${FILE}:1:2`));
+
+    expect(framesOf(events[0])).toEqual([['?', FILE, 1, 2]]);
+  });
+
+  it.each([
+    `at f (https://a.test/b.js?u=${FILE}:1:2)`,
+    `at https://a.test/b.js?u=${FILE}:1:2`,
+    `f@https://a.test/b.js?u=${FILE}:1:2`,
+    `https://a.test/@${FILE}:1:2`,
+    `at f (${ORIGIN}/courses/secret:1:2)`,
+    `at eval (eval at f (${FILE}:1:2), <anonymous>:1:1)`,
+  ])('ignores %s', (line) => {
+    const { events, fail } = observe();
+    fail(errorWith(line));
+
+    expect(events).toEqual([]);
+  });
+
+  it('sends a repeated error once, also within one function', () => {
+    const { events, fail } = observe();
+    for (const column of [1, 1, 2, 1])
+      fail(errorWith(`Error: secret\n    at f (${FILE}:1:${String(column)})`));
+
+    expect(events).toHaveLength(2);
+  });
+
+  it('sends ten different errors per page load, until stopped', () => {
+    const { events, fail, listeners, stop } = observe();
+    for (let index = 0; index < 20; index += 1)
+      fail(errorWith(`Error: secret\n    at f (${FILE}:${String(index)}:2)`));
 
     expect(events).toHaveLength(10);
 
@@ -225,6 +288,22 @@ describe('exceptionDimensions', () => {
         },
       ],
     });
+  });
+
+  it.each([
+    `https://a.test/b.js?u=${FILE}`,
+    `blob:${FILE}`,
+    `${ORIGIN}/courses/secret`,
+    `${ORIGIN}/secret.js`,
+    `${ORIGIN}/assets/data.json`,
+  ])('drops an exception located in %s', (filename) => {
+    expect(
+      exceptionDimensions(
+        exception({ colno: 1, filename, lineno: 1 }),
+        'app',
+        ORIGIN,
+      ),
+    ).toBeNull();
   });
 
   it('drops events without a usable exception', () => {

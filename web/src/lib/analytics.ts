@@ -331,5 +331,5 @@ export const initAnalytics = (): void => {
   }
 
   sdk.loading = loadPostHog();
-  observeErrors(captureEvent, SERVICE);
+  observeErrors(captureEvent);
 };
