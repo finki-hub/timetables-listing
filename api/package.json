@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "@hono/zod-validator": "^0.9.1",
+    "@hono/zod-validator": "^0.9.2",
     "hono": "^5.0.4",
     "zod": "^4.6.7"
   },
