@@ -82,6 +82,7 @@ const useExams = () => {
   }, [sessionId]);
 
   const exams: Loaded<Exam[]> =
+    // eslint-disable-next-line @typescript-eslint/prefer-optional-chain -- sonarjs/different-types-comparison wrongly rejects the optional chain.
     loaded !== null && loaded.sessionId === sessionId
       ? { error: loaded.error, isLoading: false, value: loaded.value }
       : loading([]);

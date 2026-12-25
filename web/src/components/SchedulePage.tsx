@@ -154,6 +154,7 @@ const useClearUndo = (mySchedule: MySchedule, versionId: null | string) => {
   }, [cleared]);
 
   const pending =
+    // eslint-disable-next-line @typescript-eslint/prefer-optional-chain -- sonarjs/different-types-comparison wrongly rejects the optional chain.
     cleared !== null && cleared.versionId === versionId ? cleared : null;
 
   return {
