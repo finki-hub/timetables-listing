@@ -20,9 +20,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useExams } from '@/hooks/use-exams';
 import { type Exam, type ExamDay, examDays } from '@/lib/exams';
 
+// An exam with a day but no time is one the faculty has yet to give a slot.
 const timeLabel = (exam: Exam) => {
   if (exam.starts === null) {
-    return exam.byArrangement || exam.date === null ? 'По договор' : null;
+    return exam.byArrangement || exam.date === null
+      ? 'По договор'
+      : 'Без термин';
   }
   return exam.ends === null ? exam.starts : `${exam.starts} – ${exam.ends}`;
 };
