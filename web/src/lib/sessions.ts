@@ -90,10 +90,8 @@ export const groupSessionsByYear = (
     const isYearly = yearPattern.test(year);
     const groupKey = isYearly ? year : OTHER_SESSIONS_GROUP;
 
-    const yearGroup = years.getOrInsert(groupKey, {
-      sessions: [],
-      year: groupKey,
-    });
+    const yearGroup = years.get(groupKey) ?? { sessions: [], year: groupKey };
+    years.set(groupKey, yearGroup);
     yearGroup.sessions.push({
       fileType: filename.toLowerCase().endsWith('.pdf') ? 'pdf' : 'xlsx',
       label: isYearly ? name.slice(separatorIndex + 1) : name,
@@ -102,10 +100,9 @@ export const groupSessionsByYear = (
     });
   }
 
-  const grouped = years
-    .values()
-    .toArray()
-    .toSorted((first, second) => yearCollator.compare(second.year, first.year));
+  const grouped = [...years.values()].toSorted((first, second) =>
+    yearCollator.compare(second.year, first.year),
+  );
   for (const yearGroup of grouped) {
     yearGroup.sessions.sort(
       (first, second) => sessionRank(first.label) - sessionRank(second.label),
