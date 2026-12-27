@@ -1,4 +1,6 @@
 import { DIRECTUS_URL } from '@/lib/constants';
+import { courseName } from '@/lib/course-names';
+import { t } from '@/lib/i18n';
 import { normalizeSearch } from '@/lib/schedule';
 
 // The exams FINKI Hub imports from the Excel schedules of the exam sessions
@@ -30,19 +32,7 @@ export type ExamSessionOption = {
   name: string;
 };
 
-const weekdays = [
-  'Недела',
-  'Понеделник',
-  'Вторник',
-  'Среда',
-  'Четврток',
-  'Петок',
-  'Сабота',
-] as const;
-
 const datePattern = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/u;
-
-const BY_ARRANGEMENT_LABEL = 'По договор';
 
 const collator = new Intl.Collator('mk');
 
@@ -115,7 +105,7 @@ export const fetchExamSessionOptions = async (signal?: AbortSignal) => {
   return sessionOptions(sessions, lastDates);
 };
 
-const courseName = (link: unknown): null | string =>
+const linkedCourse = (link: unknown): null | string =>
   isRecord(link) && isRecord(link['course'])
     ? text(link['course']['name'])
     : null;
@@ -123,7 +113,7 @@ const courseName = (link: unknown): null | string =>
 const courseNames = (value: unknown): string[] =>
   Array.isArray(value)
     ? [
-        ...new Set(value.map(courseName).filter((name) => name !== null)),
+        ...new Set(value.map(linkedCourse).filter((name) => name !== null)),
       ].toSorted(collator.compare)
     : [];
 
@@ -171,24 +161,80 @@ const weekdayOf = (year: number, month: number, day: number): number => {
   );
 };
 
-// "Понеделник, 16.11.2026" for 2026-11-16.
+// "Monday, 16.11.2026" for 2026-11-16.
 export const dayLabel = (date: string): string => {
   const groups = datePattern.exec(date)?.groups;
   if (groups === undefined) {
     return date;
   }
   const { day = '', month = '', year = '' } = groups;
-  const weekday = weekdays[weekdayOf(Number(year), Number(month), Number(day))];
+  const sundayFirst = weekdayOf(Number(year), Number(month), Number(day));
+  const weekday = [...t.workDays, ...t.weekend].at(sundayFirst - 1);
   return `${weekday ?? ''}, ${day}.${month}.${year}`;
+};
+
+const followedByWord = /^\s*[\p{Letter}\p{Number}]/u;
+
+// Whether the title begins with the whole name of the course: "Дискретна
+// математика - ПИТ" names "Дискретна математика", "Калкулус 2" does not name
+// "Калкулус".
+export const namesCourse = (title: string, name: string) =>
+  title.startsWith(name) && !followedByWord.test(title.slice(name.length));
+
+const endsInLetter = /\p{Letter}$/u;
+const continuesName = /^(?:\p{Letter}|\s*\p{Number})/u;
+
+const translateCourse = (title: string, name: string) => {
+  const start = title.indexOf(name);
+  if (start === -1) return title;
+  const before = title.slice(0, start);
+  const after = title.slice(start + name.length);
+  return endsInLetter.test(before) || continuesName.test(after)
+    ? title
+    : before + courseName(name) + after;
+};
+
+// The part of a title before a group, rooms or a note.
+const nameIn = (part: string) =>
+  part.split(' - ', 1).join('').split('(', 1).join('').trim();
+
+// The title in the active language: each course it names, without the group,
+// rooms or note after it ("Дискретна математика - ПИТ").
+export const examTitle = ({ courses, title }: Exam): string => {
+  const whole = courseName(title);
+  if (whole !== title) return whole;
+  // The longest first: "Калкулус" can be a part of another course's name.
+  const names = courses.toSorted((left, right) => right.length - left.length);
+  let shown = title;
+  for (const name of names) shown = translateCourse(shown, name);
+  const parts = shown.split('/').map((part) => {
+    const name = nameIn(part);
+    return part.replace(name, () => courseName(name));
+  });
+  // Two names of one course can share an English name.
+  return parts.join('/') === title
+    ? title
+    : parts
+        .filter((part, index) =>
+          parts
+            .slice(index + 1)
+            .every((later) => nameIn(later) !== part.trim()),
+        )
+        .join('/')
+        .trim();
 };
 
 export const matchesExam = (exam: Exam, query: string): boolean => {
   const needle = normalizeSearch(query);
   return (
     needle === '' ||
-    [exam.title, ...exam.courses, exam.rooms ?? ''].some((value) =>
-      normalizeSearch(value).includes(needle),
-    )
+    [
+      exam.title,
+      examTitle(exam),
+      ...exam.courses,
+      ...exam.courses.map(courseName),
+      exam.rooms ?? '',
+    ].some((value) => normalizeSearch(value).includes(needle))
   );
 };
 
@@ -226,7 +272,7 @@ export const examDays = (exams: Exam[], query = ''): ExamDay[] => {
     days.push({
       date: null,
       exams: arranged.toSorted(byTime),
-      label: BY_ARRANGEMENT_LABEL,
+      label: t.exams.byArrangement,
     });
   }
   return days;

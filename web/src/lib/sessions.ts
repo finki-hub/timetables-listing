@@ -1,4 +1,5 @@
 import { DIRECTUS_URL } from '@/lib/constants';
+import { t } from '@/lib/i18n';
 
 export type ExamSession = {
   fileType: 'pdf' | 'xlsx';
@@ -12,7 +13,7 @@ export type ExamSessionYear = {
   year: string;
 };
 
-const OTHER_SESSIONS_GROUP = 'Останато';
+export const OTHER_SESSIONS_GROUP = 'Останато';
 
 const yearCollator = new Intl.Collator('en');
 
@@ -39,6 +40,17 @@ const sessionRank = (label: string) => {
 export type SessionFile = {
   filename: string;
   link: string;
+};
+
+// The session's name in the language, with its year if it has one. Unknown
+// names stay as they are.
+export const sessionLabel = (name: string): string => {
+  const sessions = new Map(Object.entries(t.sessionNames));
+  const [year = ''] = name.split(' ', 1);
+  if (!yearPattern.test(year)) return sessions.get(name) ?? name;
+
+  const session = name.slice(year.length + 1);
+  return `${year} ${sessions.get(session) ?? session}`;
 };
 
 type SessionRow = SessionFile & { name: string };

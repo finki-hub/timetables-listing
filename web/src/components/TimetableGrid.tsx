@@ -5,7 +5,7 @@ import type { Planner } from '@/lib/planner';
 import { CardBlock, type CardNavigate } from '@/components/CardBlock';
 import { AgendaSkeleton, MobileSkeleton } from '@/components/TimetableSkeleton';
 import { Skeleton } from '@/components/ui/skeleton';
-import { dayNames } from '@/lib/constants';
+import { t } from '@/lib/i18n';
 import { compareCards, toMinutes } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
 
@@ -171,7 +171,7 @@ const buildDayLaneLayouts = (
 ): DayLaneLayout[] => {
   const periodPositionByNumber = periodPositions(periods);
 
-  return dayNames.map((_, dayIndex) => {
+  return t.workDays.map((_, dayIndex) => {
     const dayCards = cards
       .filter(
         (card) =>
@@ -298,7 +298,7 @@ const initialMobileDay = (cards: TimetableCard[], todayIndex: null | number) =>
   todayIndex !== null && cards.some((card) => card.dayIndex === todayIndex)
     ? todayIndex
     : Math.max(
-        dayNames.findIndex((_, dayIndex) =>
+        t.workDays.findIndex((_, dayIndex) =>
           cards.some((card) => card.dayIndex === dayIndex),
         ),
         0,
@@ -328,10 +328,10 @@ const MobileSchedule = ({
       data-changing={changing || undefined}
     >
       <fieldset
-        aria-label="Ден"
+        aria-label={t.schedule.day}
         className="grid min-w-0 grid-cols-5 gap-1 rounded-lg bg-muted p-1"
       >
-        {dayNames.map((day, dayIndex) => {
+        {t.workDays.map((day, dayIndex) => {
           const count = cards.filter(
             (card) => card.dayIndex === dayIndex,
           ).length;
@@ -352,7 +352,7 @@ const MobileSchedule = ({
               title={day}
               type="button"
             >
-              <span>{day.slice(0, 3)}</span>
+              <span>{t.workDaysShort[dayIndex]}</span>
               <span className="text-[10px] font-medium opacity-80">
                 {count}
               </span>
@@ -361,9 +361,11 @@ const MobileSchedule = ({
         })}
       </fieldset>
       <h2 className="text-base font-semibold">
-        {dayNames[activeDay]}
+        {t.workDays[activeDay]}
         {activeDay === todayIndex ? (
-          <span className="ml-2 text-xs font-medium text-primary">денес</span>
+          <span className="ml-2 text-xs font-medium text-primary">
+            {t.now.today}
+          </span>
         ) : null}
       </h2>
       {dayCards.length > 0 ? (
@@ -380,7 +382,7 @@ const MobileSchedule = ({
         ))
       ) : (
         <p className="rounded-lg border border-dashed py-8 text-center text-sm text-muted-foreground">
-          Нема термини.
+          {t.schedule.empty}
         </p>
       )}
     </div>
@@ -430,7 +432,7 @@ const AgendaDays = ({
   todayIndex,
 }: MobileScheduleProps) => (
   <>
-    {dayNames.map((name, day) => {
+    {t.workDays.map((name, day) => {
       const lessons = cards
         .filter((card) => card.dayIndex === day)
         .toSorted(compareCards);
@@ -479,7 +481,7 @@ const Agenda = (props: MobileScheduleProps) => {
     </div>
   ) : (
     <p className="py-4 text-sm text-muted-foreground max-lg:min-h-[50dvh] lg:flex-1">
-      Нема термини.
+      {t.schedule.empty}
     </p>
   );
 };
@@ -594,9 +596,9 @@ const TimetableGrid = ({
             className="sticky top-0 z-20 flex items-center justify-center border-b bg-card px-2 py-2 text-xs font-semibold text-muted-foreground"
             style={{ gridColumn: 1, gridRow: 1 }}
           >
-            Час
+            {t.schedule.time}
           </div>
-          {dayNames.map((day, dayIndex) => (
+          {t.workDays.map((day, dayIndex) => (
             <div
               aria-current={dayIndex === todayIndex ? 'date' : undefined}
               className={cn(
@@ -620,7 +622,7 @@ const TimetableGrid = ({
             />
           ))}
           {rows.flatMap((period, periodPosition) =>
-            dayNames.map((day, dayIndex) => (
+            t.workDays.map((day, dayIndex) => (
               <div
                 className={cn(
                   'border-b border-l border-border/75',
@@ -636,7 +638,7 @@ const TimetableGrid = ({
           )}
           {!isLoading && planner.view === null && cards.length === 0 ? (
             <output className="col-start-2 -col-end-1 row-start-2 -row-end-1 z-10 place-self-center bg-background px-2 py-1 text-sm text-muted-foreground dark:bg-card print:hidden">
-              Нема термини.
+              {t.schedule.empty}
             </output>
           ) : null}
           {!isLoading &&

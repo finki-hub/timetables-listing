@@ -1,6 +1,8 @@
 import { TriangleAlertIcon } from 'lucide-react';
 
 import { LessonBookmark } from '@/components/LessonBookmark';
+import { courseName } from '@/lib/course-names';
+import { format, t } from '@/lib/i18n';
 import { alternativesFor, conflictsWith, type Planner } from '@/lib/planner';
 import { cardTimeLabel, dayLabel } from '@/lib/schedule';
 
@@ -37,7 +39,7 @@ const LessonAlternatives = ({ card, planner }: SelectionProps) => {
   return (
     <section className="rounded-lg border">
       <h3 className="rounded-t-lg border-b bg-muted px-3 py-2.5 text-xs font-semibold tracking-wider uppercase">
-        Други термини
+        {t.lesson.otherSlots}
       </h3>
       <ul className="divide-y px-3">
         {others.map((other) => {
@@ -55,13 +57,17 @@ const LessonAlternatives = ({ card, planner }: SelectionProps) => {
                   className="size-4 text-destructive"
                   title={
                     conflicts.length > 0
-                      ? `Се преклопува со ${conflicts.map((lesson) => lesson.subject.name).join(', ')}`
+                      ? format(t.conflicts.withLessons, {
+                          lessons: conflicts
+                            .map((lesson) => courseName(lesson.subject.name))
+                            .join(', '),
+                        })
                       : undefined
                   }
                 >
                   {conflicts.length > 0 ? (
                     <TriangleAlertIcon
-                      aria-label="Преклопување"
+                      aria-label={t.conflicts.label}
                       className="size-4"
                       role="img"
                     />

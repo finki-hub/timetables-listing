@@ -16,6 +16,8 @@ import type { ViewMode } from '@/lib/types';
 
 import { LessonAlternatives } from '@/components/LessonAlternatives';
 import { LessonBookmark } from '@/components/LessonBookmark';
+import { courseName } from '@/lib/course-names';
+import { format, t } from '@/lib/i18n';
 import { cardTimeLabel, dayLabel, lessonTitle } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
 
@@ -112,7 +114,7 @@ const DetailsHeader = ({
 }) => (
   <div className="min-w-0">
     <Dialog.Title className="pr-20 text-lg font-bold leading-6">
-      {lessonTitle(card.subject.name)}
+      {courseName(lessonTitle(card.subject.name))}
     </Dialog.Title>
     <Dialog.Description className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
       <ClockIcon
@@ -180,7 +182,7 @@ const CardDetails = ({
               saved={isSaved}
             />
             <Dialog.Close
-              aria-label="Затвори"
+              aria-label={t.lesson.close}
               className="absolute right-3 top-3 inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <XIcon
@@ -196,9 +198,11 @@ const CardDetails = ({
                   aria-hidden="true"
                   className="size-4 shrink-0 text-destructive"
                 />
-                Се преклопува со{' '}
-                {conflicts.map((other) => other.subject.name).join(', ')} во
-                мојот распоред.
+                {format(t.conflicts.inMySchedule, {
+                  lessons: conflicts
+                    .map((other) => courseName(other.subject.name))
+                    .join(', '),
+                })}
               </p>
             ) : null}
 
@@ -211,11 +215,11 @@ const CardDetails = ({
                     className={detailIconClass}
                   />
                 }
-                label="Професори"
+                label={t.lesson.teachers}
                 onNavigate={navigate?.('teacher') ?? null}
               />
               <DetailRow
-                emptyText="Без просторија"
+                emptyText={t.lesson.noClassroom}
                 entities={card.classrooms}
                 icon={
                   <MapPinIcon
@@ -223,7 +227,7 @@ const CardDetails = ({
                     className={detailIconClass}
                   />
                 }
-                label="Простории"
+                label={t.lesson.classrooms}
                 onNavigate={navigate?.('classroom') ?? null}
               />
               <DetailRow
@@ -234,7 +238,7 @@ const CardDetails = ({
                     className={detailIconClass}
                   />
                 }
-                label="Групи"
+                label={t.lesson.classes}
                 onNavigate={navigate?.('class') ?? null}
               />
             </div>
@@ -251,7 +255,7 @@ const CardDetails = ({
                   aria-hidden="true"
                   className="size-4"
                 />
-                Сите термини за предметот
+                {t.lesson.allForSubject}
               </button>
             ) : null}
             <LessonAlternatives

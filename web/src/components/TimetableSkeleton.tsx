@@ -1,5 +1,5 @@
 import { Skeleton } from '@/components/ui/skeleton';
-import { dayNames } from '@/lib/constants';
+import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 const ListLessonSkeleton = ({ short = false }: { short?: boolean }) => (
@@ -21,7 +21,7 @@ const AgendaSkeleton = () => (
     aria-hidden="true"
     className="lesson-list grid gap-4"
   >
-    {dayNames.slice(0, 4).map((day, index) => (
+    {t.workDays.slice(0, 4).map((day, index) => (
       <div
         className="grid gap-2"
         key={day}
@@ -42,12 +42,12 @@ const MobileSkeleton = () => (
     className="grid min-h-[17rem] content-start gap-3 lg:hidden"
   >
     <div className="grid grid-cols-5 gap-1 rounded-lg bg-muted p-1">
-      {dayNames.map((day) => (
+      {t.workDaysShort.map((day) => (
         <div
           className="flex h-11 flex-col items-center justify-center gap-1 text-xs font-semibold text-muted-foreground"
           key={day}
         >
-          {day.slice(0, 3)}
+          {day}
           <Skeleton className="h-2 w-3" />
         </div>
       ))}

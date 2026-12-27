@@ -2,6 +2,7 @@ import { MoonIcon, SunIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { IconButton } from '@/components/ui/icon-controls';
+import { t } from '@/lib/i18n';
 
 type Theme = 'dark' | 'light';
 
@@ -50,9 +51,7 @@ const ThemeToggle = () => {
 
   return (
     <IconButton
-      aria-label={
-        theme === 'dark' ? 'Префрли на светла тема' : 'Префрли на темна тема'
-      }
+      aria-label={theme === 'dark' ? t.header.lightTheme : t.header.darkTheme}
       onClick={() => {
         const nextTheme = theme === 'dark' ? 'light' : 'dark';
 

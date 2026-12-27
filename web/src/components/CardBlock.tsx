@@ -28,6 +28,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { courseName } from '@/lib/course-names';
+import { format, t } from '@/lib/i18n';
 import { conflictsWith, type Planner } from '@/lib/planner';
 import {
   cardTimeLabel,
@@ -63,41 +65,30 @@ const lessonStyles: Record<
     badge: string;
     bar: string;
     hoverBorder: string;
-    label: string;
-    short: string;
   }
 > = {
   combined: {
     badge: 'bg-violet-500/15 text-violet-800 dark:text-violet-300',
     bar: 'bg-violet-500',
     hoverBorder: 'hover:border-violet-500/60',
-    label: 'Предавање + аудиториски',
-    short: 'П+АВ',
   },
   exercise: {
     badge: 'bg-sky-500/15 text-sky-800 dark:text-sky-300',
     bar: 'bg-sky-500',
     hoverBorder: 'hover:border-sky-500/60',
-    label: 'Аудиториски',
-    short: 'АВ',
   },
   lab: {
     badge: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
     bar: 'bg-amber-500',
     hoverBorder: 'hover:border-amber-500/60',
-    label: 'Лабораториски',
-    short: 'ЛАБ',
   },
   lecture: {
     badge: 'bg-primary/10 text-green-900 dark:text-green-300',
     bar: 'bg-primary',
     hoverBorder: 'hover:border-primary/60',
-    label: 'Предавање',
-    short: 'П',
   },
 };
 
-const allLessonTypesLabel = 'Сите видови';
 const lessonOrder: LessonType[] = ['lecture', 'exercise', 'combined', 'lab'];
 
 const LessonFilter = ({
@@ -114,7 +105,7 @@ const LessonFilter = ({
   if (present.size < 2 || types.length === 0) return null;
 
   const selected = filter ? lessonStyles[filter] : null;
-  const label = selected?.label ?? allLessonTypesLabel;
+  const label = t.lessonTypes[filter ?? 'all'];
   return (
     <Select
       onValueChange={(value) => {
@@ -123,7 +114,7 @@ const LessonFilter = ({
       value={filter ?? 'all'}
     >
       <SelectTrigger
-        aria-label="Вид на настава"
+        aria-label={t.lessonTypes.label}
         className={cn(
           'size-9 shrink-0 justify-center gap-2 p-0 text-sm font-medium hover:border-primary/50 max-xl:[&>svg:last-child]:hidden xl:w-44 xl:justify-between xl:px-3 xl:[&>span]:flex-1 xl:[&>span]:text-left',
           selected && 'border-primary/40 bg-primary/10 text-primary',
@@ -136,15 +127,15 @@ const LessonFilter = ({
         />
         <SelectValue>
           <span className="text-[11px] xl:hidden">
-            {selected?.short ?? 'Сите'}
+            {filter ? t.lessonTypesShort[filter] : t.lessonTypes.allShort}
           </span>
           <span className="hidden xl:inline">
-            {filter === 'combined' ? selected?.short : label}
+            {filter === 'combined' ? t.lessonTypesShort.combined : label}
           </span>
         </SelectValue>
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="all">{allLessonTypesLabel}</SelectItem>
+        <SelectItem value="all">{t.lessonTypes.all}</SelectItem>
         {types.map((type) => (
           <SelectItem
             key={type}
@@ -155,7 +146,7 @@ const LessonFilter = ({
                 aria-hidden="true"
                 className={cn('size-2 rounded-full', lessonStyles[type].bar)}
               />
-              {lessonStyles[type].label}
+              {t.lessonTypes[type]}
             </span>
           </SelectItem>
         ))}
@@ -277,12 +268,12 @@ const LessonTime = ({
   card,
   compact,
   conflict,
-  typeStyle,
+  type,
 }: {
   card: TimetableCard;
   compact: boolean;
   conflict: boolean;
-  typeStyle: (typeof lessonStyles)[LessonType] | null;
+  type: LessonType | null;
 }) => (
   <div
     className={cn(
@@ -304,20 +295,20 @@ const LessonTime = ({
     </span>
     {conflict ? (
       <TriangleAlertIcon
-        aria-label="Преклопување"
+        aria-label={t.conflicts.label}
         className="size-3.5 shrink-0 text-destructive"
         role="img"
       />
     ) : null}
-    {typeStyle ? (
+    {type ? (
       <span
         className={cn(
           'rounded px-1.5 py-0.5 text-xs',
           compact && 'px-1 py-0 text-[10px] leading-[15px] @max-[128px]:px-0.5',
-          typeStyle.badge,
+          lessonStyles[type].badge,
         )}
       >
-        {compact ? typeStyle.short : typeStyle.label}
+        {compact ? t.lessonTypesShort[type] : t.lessonTypes[type]}
       </span>
     ) : null}
   </div>
@@ -326,7 +317,7 @@ const LessonTime = ({
 const cardHeading = (card: TimetableCard, bySubject: boolean) =>
   bySubject && card.classes.length > 0
     ? card.classes.map((group) => group.short).join(', ')
-    : lessonTitle(card.subject.name);
+    : courseName(lessonTitle(card.subject.name));
 
 // Budget whole lines first. Only the space left after wrapping goes to
 // the original 6px extra inset, 4px section gaps and 2px detail gaps.
@@ -405,6 +396,7 @@ const CardBlock = ({
   const [openedByPointer, setOpenedByPointer] = useState(false);
   const copyRef = useRef<HTMLDivElement>(null);
   const conflicts = conflictsWith(card, planner.saved);
+  const heading = cardHeading(card, planner.view === 'subject');
   useEffect(() => {
     const box = copyRef.current;
     const article = box?.parentElement;
@@ -418,7 +410,7 @@ const CardBlock = ({
     return () => {
       observer.disconnect();
     };
-  }, [compact, card, planner.view]);
+  }, [compact, card, heading, planner.view]);
 
   return (
     <CardDetails
@@ -429,7 +421,9 @@ const CardBlock = ({
       onOpenChange={setIsDetailsOpen}
       open={isDetailsOpen}
       planner={planner}
-      type={typeStyle}
+      type={
+        type && { badge: lessonStyles[type].badge, label: t.lessonTypes[type] }
+      }
     >
       <article
         className={cn(
@@ -458,7 +452,9 @@ const CardBlock = ({
           )}
         />
         <Dialog.Trigger
-          aria-label={`Детали: ${card.subject.name}, ${cardTimeLabel(card)}`}
+          aria-label={format(t.lesson.details, {
+            lesson: `${courseName(card.subject.name)}, ${cardTimeLabel(card)}`,
+          })}
           className={cn(
             'absolute inset-0 cursor-pointer rounded-md focus-visible:outline-none print:hidden',
             !openedByPointer &&
@@ -477,7 +473,7 @@ const CardBlock = ({
           card={card}
           compact={compact}
           conflict={conflicts.length > 0}
-          typeStyle={typeStyle}
+          type={type}
         />
         <div
           className={
@@ -495,7 +491,7 @@ const CardBlock = ({
                 : 'pr-9',
             )}
           >
-            {cardHeading(card, planner.view === 'subject')}
+            {heading}
           </h3>
           <LessonEntities
             card={card}
@@ -512,7 +508,7 @@ const CardBlock = ({
           )}
           compact={compact}
           conflicts={conflicts}
-          label={`${card.subject.name}, ${cardTimeLabel(card)}`}
+          label={`${courseName(card.subject.name)}, ${cardTimeLabel(card)}`}
           onToggle={() => {
             planner.toggle(card.id);
           }}

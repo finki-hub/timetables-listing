@@ -18,30 +18,32 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useExams } from '@/hooks/use-exams';
-import { type Exam, type ExamDay, examDays } from '@/lib/exams';
+import { courseName } from '@/lib/course-names';
+import {
+  type Exam,
+  type ExamDay,
+  examDays,
+  examTitle,
+  namesCourse,
+} from '@/lib/exams';
+import { t } from '@/lib/i18n';
+import { sessionLabel } from '@/lib/sessions';
 
 // An exam with a day but no time is one the faculty has yet to give a slot.
 const timeLabel = (exam: Exam) => {
   if (exam.starts === null) {
     return exam.byArrangement || exam.date === null
-      ? 'По договор'
-      : 'Без термин';
+      ? t.exams.byArrangement
+      : t.exams.noTime;
   }
   return exam.ends === null ? exam.starts : `${exam.starts} – ${exam.ends}`;
 };
 
-const followedByWord = /^\s*[\p{Letter}\p{Number}]/u;
-
-// Whether the title begins with the whole name of the course: "Дискретна
-// математика - ПИТ" names "Дискретна математика", "Калкулус 2" does not name
-// "Калкулус".
-const namesCourse = (title: string, name: string) =>
-  title.startsWith(name) && !followedByWord.test(title.slice(name.length));
-
 const ExamRow = ({ exam }: { exam: Exam }) => {
   const time = timeLabel(exam);
-  const otherCourses = exam.courses.filter(
-    (name) => !namesCourse(exam.title, name),
+  const title = examTitle(exam);
+  const otherCourses = [...new Set(exam.courses.map(courseName))].filter(
+    (name) => !namesCourse(title, name),
   );
 
   return (
@@ -50,7 +52,7 @@ const ExamRow = ({ exam }: { exam: Exam }) => {
         {time}
       </span>
       <span className="min-w-0">
-        <span className="block text-sm font-medium">{exam.title}</span>
+        <span className="block text-sm font-medium">{title}</span>
         {otherCourses.length > 0 ? (
           <span className="block text-xs text-muted-foreground">
             {otherCourses.join(' · ')}
@@ -123,10 +125,10 @@ const ExamList = ({
     return <ExamsSkeleton />;
   }
   if (error) {
-    return <Message>Распоредот на испити моментално не е достапен.</Message>;
+    return <Message>{t.exams.unavailable}</Message>;
   }
   if (days.length === 0) {
-    return <Message>Нема испити што одговараат на пребарувањето.</Message>;
+    return <Message>{t.exams.empty}</Message>;
   }
   return <DayList days={days} />;
 };
@@ -151,10 +153,8 @@ const ExamScheduleCard = () => {
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <CardTitle className="text-lg">Распоред на испити</CardTitle>
-            <CardDescription>
-              Датум, време и простории на секој испит од распоредот на сесијата.
-            </CardDescription>
+            <CardTitle className="text-lg">{t.exams.title}</CardTitle>
+            <CardDescription>{t.exams.description}</CardDescription>
           </div>
         </div>
       </CardHeader>
@@ -167,8 +167,8 @@ const ExamScheduleCard = () => {
             }}
             value={sessionId === null ? '' : String(sessionId)}
           >
-            <SelectTrigger aria-label="Избери испитна сесија">
-              <SelectValue placeholder="Избери сесија" />
+            <SelectTrigger aria-label={t.exams.pickSessionLabel}>
+              <SelectValue placeholder={t.exams.pickSession} />
             </SelectTrigger>
             <SelectContent>
               {sessions.value.map((session) => (
@@ -176,7 +176,7 @@ const ExamScheduleCard = () => {
                   key={session.id}
                   value={String(session.id)}
                 >
-                  {session.name}
+                  {sessionLabel(session.name)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -187,12 +187,12 @@ const ExamScheduleCard = () => {
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
             />
             <Input
-              aria-label="Пребарај испит"
+              aria-label={t.exams.search}
               className="pl-9"
               onChange={(event) => {
                 setQuery(event.target.value);
               }}
-              placeholder="Предмет или просторија"
+              placeholder={t.exams.searchPlaceholder}
               type="search"
               value={query}
             />

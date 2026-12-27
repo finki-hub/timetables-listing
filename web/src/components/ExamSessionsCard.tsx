@@ -5,8 +5,6 @@ import {
   FileTextIcon,
 } from 'lucide-react';
 
-import type { ExamSession, ExamSessionYear } from '@/lib/sessions';
-
 import {
   Card,
   CardContent,
@@ -17,6 +15,13 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { useExamSessions } from '@/hooks/use-exam-sessions';
 import { buttonVariants } from '@/lib/button-variants';
+import { t } from '@/lib/i18n';
+import {
+  type ExamSession,
+  type ExamSessionYear,
+  OTHER_SESSIONS_GROUP,
+  sessionLabel,
+} from '@/lib/sessions';
 import { cn } from '@/lib/utils';
 
 const fileTypeIcons = {
@@ -36,13 +41,13 @@ const SessionLink = ({ session }: { session: ExamSession }) => {
       href={session.url}
       rel="noreferrer"
       target="_blank"
-      title={`${session.name} (${session.fileType.toUpperCase()})`}
+      title={`${sessionLabel(session.name)} (${session.fileType.toUpperCase()})`}
     >
       <FileIcon
         aria-hidden="true"
         className="h-3.5 w-3.5 opacity-70"
       />
-      {session.label}
+      {sessionLabel(session.label)}
       <span className="text-[10px] font-semibold uppercase leading-none opacity-70">
         {session.fileType}
       </span>
@@ -104,7 +109,9 @@ const SessionYears = ({ years }: { years: ExamSessionYear[] }) => (
             aria-hidden="true"
             className="h-4 w-4 transition-transform group-open:rotate-90"
           />
-          {yearGroup.year}
+          {yearGroup.year === OTHER_SESSIONS_GROUP
+            ? t.sessions.other
+            : yearGroup.year}
           <span className="text-xs font-medium">
             ({yearGroup.sessions.length})
           </span>
@@ -131,12 +138,8 @@ const ExamSessionsCard = () => {
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <CardTitle className="text-lg">
-              Испитни сесии / Колоквиумски недели
-            </CardTitle>
-            <CardDescription>
-              Преземи распоред за испитна сесија или колоквиумска недела.
-            </CardDescription>
+            <CardTitle className="text-lg">{t.sessions.title}</CardTitle>
+            <CardDescription>{t.sessions.description}</CardDescription>
           </div>
         </div>
       </CardHeader>
@@ -147,7 +150,7 @@ const ExamSessionsCard = () => {
         {isLoading ? <SessionsSkeleton /> : null}
         {!isLoading && (error || years.length === 0) ? (
           <p className="text-sm text-muted-foreground">
-            Листата на сесии моментално не е достапна.
+            {t.sessions.unavailable}
           </p>
         ) : null}
         {!isLoading && !error && years.length > 0 ? (

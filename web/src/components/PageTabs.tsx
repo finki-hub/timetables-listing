@@ -1,7 +1,7 @@
 import type { AppPage } from '@/hooks/use-url-state';
 
 import { SegmentedTabs } from '@/components/SegmentedTabs';
-import { pageLabels } from '@/lib/constants';
+import { t } from '@/lib/i18n';
 
 type PageTabsProps = {
   activePage: AppPage;
@@ -12,20 +12,20 @@ type PageTabsProps = {
 const PageTabs = ({ activePage, onChange, savedCount }: PageTabsProps) => (
   <SegmentedTabs
     activeValue={activePage}
-    ariaLabel="Страници"
+    ariaLabel={t.header.pages}
     onChange={onChange}
     panelId="page-panel"
     tabs={[
       {
-        label: pageLabels.timetables,
+        label: t.pages.timetables,
         value: 'timetables',
       },
       {
         badge: savedCount,
-        label: pageLabels.my,
+        label: t.pages.my,
         value: 'my',
       },
-      { label: pageLabels.sessions, value: 'sessions' },
+      { label: t.pages.sessions, value: 'sessions' },
     ]}
     variant="navigation"
   />

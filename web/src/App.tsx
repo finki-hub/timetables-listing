@@ -6,16 +6,19 @@ import type { ViewMode } from '@/lib/types';
 import { ExamScheduleCard } from '@/components/ExamScheduleCard';
 import { ExamSessionsCard } from '@/components/ExamSessionsCard';
 import { HubFooter } from '@/components/HubFooter';
+import { LanguageSelect } from '@/components/LanguageSelect';
 import { PageTabs } from '@/components/PageTabs';
 import { SchedulePage } from '@/components/SchedulePage';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { IconLink } from '@/components/ui/icon-controls';
+import { useLanguage } from '@/hooks/use-language';
 import { useMySchedule } from '@/hooks/use-my-schedule';
 import { useNow } from '@/hooks/use-now';
 import { useTimetable } from '@/hooks/use-timetable';
 import { useUrlState } from '@/hooks/use-url-state';
 import { capturePageview } from '@/lib/analytics';
-import { updateCanonicalUrl } from '@/lib/page-metadata';
+import { t, translations } from '@/lib/i18n';
+import { updateCanonicalUrl, updatePageLanguage } from '@/lib/page-metadata';
 import { readLastSelection, writeLastSelection } from '@/lib/preferences';
 import { skopjeNow } from '@/lib/schedule';
 import { useSearchAnalytics } from '@/lib/search-analytics';
@@ -35,6 +38,8 @@ const GitHubIcon = () => (
 );
 
 const App = () => {
+  // Re-renders the whole tree when the language changes.
+  const [language, setLanguage] = useLanguage();
   const [urlState, setUrlState] = useUrlState();
   // Restore by name only on a fresh visit or a semester change. Back and
   // forward navigation should respect the explicit choice in the URL.
@@ -66,6 +71,14 @@ const App = () => {
   }, [preferred, setUrlState]);
 
   useEffect(() => {
+    updatePageLanguage(language, document);
+    // The other pages put the schedule's name in the title.
+    if (urlState.page === 'sessions') {
+      document.title = translations[language].app.title;
+    }
+  }, [language, urlState.page]);
+
+  useEffect(() => {
     updateCanonicalUrl(urlState.page, document);
     capturePageview(urlState.page);
   }, [urlState.page]);
@@ -95,13 +108,13 @@ const App = () => {
               href="https://finki-hub.com"
             >
               <img
-                alt="ФИНКИ Хаб"
+                alt={t.app.home}
                 className="block h-9 w-9 object-contain"
                 src="/logo.png"
               />
             </a>
             <h1 className="min-w-0 flex-1 text-base leading-tight font-bold tracking-tight sm:text-lg">
-              ФИНКИ Хаб / Распореди
+              {t.app.title}
             </h1>
           </div>
           <div className="col-span-full row-start-2 sm:justify-self-center md:col-span-1 md:col-start-2 md:row-start-1">
@@ -115,13 +128,19 @@ const App = () => {
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <IconLink
+              className="max-[26rem]:hidden"
               href="https://github.com/finki-hub/timetables-listing"
               rel="noopener noreferrer"
               target="_blank"
-              title="GitHub репозиториум"
+              title={t.header.github}
             >
               <GitHubIcon />
             </IconLink>
+            <LanguageSelect
+              label={t.header.language}
+              language={language}
+              setLanguage={setLanguage}
+            />
             <ThemeToggle />
           </div>
         </div>

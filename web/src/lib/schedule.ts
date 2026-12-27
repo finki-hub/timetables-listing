@@ -1,4 +1,4 @@
-import { dayNames } from '@/lib/constants';
+import { t } from '@/lib/i18n';
 
 import type {
   NamedEntity,
@@ -40,14 +40,14 @@ const slugPattern =
   /raspored-(?:za-)?(?<semester>leten|zimski)(?:-semestar)?-(?<firstYear>\d{4})-(?:\d{2})?(?<secondYear>\d{2})/u;
 const lessonTypePattern = /\((?<type>п\+ав|п|ав|лаб|лв|л)\)\s*$/iu;
 
-const legacyVersionLabels: Record<string, string> = {
-  'raspored-prva': 'Зимски 2020/21 · прва недела',
-  'raspored-vtora-nedela': 'Зимски 2020/21 · втора недела',
-};
+const legacyVersionLabel = (name: string) => {
+  if (name === 'raspored-prva') {
+    return `${t.versions.winter} 2020/21 · ${t.versions.firstWeek}`;
+  }
 
-const semesterNames: Record<string, string> = {
-  leten: 'Летен',
-  zimski: 'Зимски',
+  return name === 'raspored-vtora-nedela'
+    ? `${t.versions.winter} 2020/21 · ${t.versions.secondWeek}`
+    : null;
 };
 
 const latinByCyrillic: Record<string, string> = {
@@ -154,7 +154,7 @@ export const parseVersion = (title: string): VersionInfo => {
   if (!slugMatch?.groups) {
     return {
       label:
-        legacyVersionLabels[title.replace(rangePattern, '').trim()] ??
+        legacyVersionLabel(title.replace(rangePattern, '').trim()) ??
         (title.replace(rangePattern, '').trim() || title),
       range,
       rangeLabel,
@@ -162,10 +162,12 @@ export const parseVersion = (title: string): VersionInfo => {
   }
 
   const { firstYear = '', secondYear = '', semester = '' } = slugMatch.groups;
-  const firstWeek = title.includes('prva-nedela') ? ' · прва недела' : '';
+  const firstWeek = title.includes('prva-nedela')
+    ? ` · ${t.versions.firstWeek}`
+    : '';
 
   return {
-    label: `${semesterNames[semester] ?? semester} ${firstYear}/${secondYear}${firstWeek}`,
+    label: `${semester === 'leten' ? t.versions.summer : t.versions.winter} ${firstYear}/${secondYear}${firstWeek}`,
     range,
     rangeLabel,
   };
@@ -461,4 +463,4 @@ export const buildCalendar = ({
     .join('\r\n')}\r\n`;
 };
 
-export const dayLabel = (dayIndex: number) => dayNames[dayIndex] ?? '';
+export const dayLabel = (dayIndex: number) => t.workDays[dayIndex] ?? '';

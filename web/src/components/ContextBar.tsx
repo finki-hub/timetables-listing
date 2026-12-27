@@ -19,6 +19,8 @@ import {
 
 import { Button } from '@/components/ui/button';
 import { captureEvent } from '@/lib/analytics';
+import { courseName } from '@/lib/course-names';
+import { t } from '@/lib/i18n';
 import { buildCalendar, type DateRange } from '@/lib/schedule';
 
 import type { TimetableCard } from '../../../api/src/types';
@@ -38,11 +40,12 @@ type ContextBarProps = {
 const COPIED_MS = 2_000;
 const REVOKE_DELAY_MS = 1_000;
 
-const copyLabels = {
-  copied: 'Копирано',
-  failed: 'Сокриј врска',
-  idle: 'Сподели',
-} as const;
+const copyLabel = (state: 'copied' | 'failed' | 'idle') =>
+  ({
+    copied: t.actions.copied,
+    failed: t.actions.hideLink,
+    idle: t.actions.share,
+  })[state];
 
 const useActionMenu = () => {
   const [open, setOpen] = useState(false);
@@ -100,14 +103,14 @@ const MoreActions = ({
     >
       <button
         aria-expanded={open}
-        aria-label="Повеќе опции"
+        aria-label={t.actions.more}
         className="grid size-9 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-expanded:bg-muted disabled:pointer-events-none disabled:opacity-50"
         disabled={disabled}
         onClick={() => {
           setOpen(!open);
         }}
         ref={triggerRef}
-        title="Повеќе опции"
+        title={t.actions.more}
         type="button"
       >
         <EllipsisIcon
@@ -117,7 +120,7 @@ const MoreActions = ({
       </button>
       {copied ? (
         <output className="absolute right-0 top-full z-40 rounded-md border bg-popover px-3 py-2 text-sm shadow-sm">
-          {copyLabels.copied}
+          {t.actions.copied}
         </output>
       ) : null}
       <div
@@ -185,7 +188,7 @@ const ShareLink = ({
 }) => (
   <div className="absolute right-0 top-full z-30 mt-1 flex w-[min(26rem,85vw)] flex-wrap items-center gap-3 rounded-lg border bg-card p-3 text-sm shadow-lg print:hidden">
     <label className="flex min-w-0 flex-1 items-center gap-2">
-      <span>Копирај ја врската</span>
+      <span>{t.actions.copyLink}</span>
       <input
         className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2"
         onFocus={(event) => {
@@ -196,7 +199,7 @@ const ShareLink = ({
       />
     </label>
     <button
-      aria-label="Сокриј врска"
+      aria-label={t.actions.hideLink}
       className="grid size-8 place-items-center rounded-md hover:bg-muted"
       onClick={onClose}
       type="button"
@@ -218,36 +221,36 @@ const LayoutControl = ({
 }) => (
   <div className="layout-switch grid grid-cols-2 gap-0.5 rounded-md bg-muted p-0.5">
     <button
-      aria-label="Табела"
+      aria-label={t.layout.table}
       aria-pressed={!listView}
       className="flex h-8 items-center justify-center gap-1.5 rounded-sm px-2 text-xs font-medium text-muted-foreground transition-[background-color,color,box-shadow] duration-100 hover:text-foreground aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-xs"
       onClick={() => {
         onChange(false);
       }}
-      title="Табела"
+      title={t.layout.table}
       type="button"
     >
       <TableIcon
         aria-hidden="true"
         className="size-4"
       />
-      <span className="hidden xl:inline">Табела</span>
+      <span className="hidden xl:inline">{t.layout.table}</span>
     </button>
     <button
-      aria-label="Листа"
+      aria-label={t.layout.list}
       aria-pressed={listView}
       className="flex h-8 items-center justify-center gap-1.5 rounded-sm px-2 text-xs font-medium text-muted-foreground transition-[background-color,color,box-shadow] duration-100 hover:text-foreground aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-xs"
       onClick={() => {
         onChange(true);
       }}
-      title="Листа"
+      title={t.layout.list}
       type="button"
     >
       <ListIcon
         aria-hidden="true"
         className="size-4"
       />
-      <span className="hidden xl:inline">Листа</span>
+      <span className="hidden xl:inline">{t.layout.list}</span>
     </button>
   </div>
 );
@@ -272,7 +275,13 @@ const ExportButton = ({
 
         downloadCalendar(
           buildCalendar({
-            cards,
+            cards: cards.map((card) => ({
+              ...card,
+              subject: {
+                ...card.subject,
+                name: courseName(card.subject.name),
+              },
+            })),
             name: title,
             // eslint-disable-next-line unicorn/prefer-temporal -- Temporal is not available in every supported browser.
             now: new Date(),
@@ -285,14 +294,14 @@ const ExportButton = ({
       }}
       onClose={onClose}
       title={
-        range === null ? 'Оваа верзија нема датумски опсег' : 'Преземи календар'
+        range === null ? t.actions.downloadUnavailable : t.actions.download
       }
     >
       <DownloadIcon
         aria-hidden="true"
         className="size-4"
       />
-      Преземи календар
+      {t.actions.download}
     </ActionButton>
   );
 };
@@ -367,13 +376,13 @@ const ContextBar = ({
             print();
           }}
           onClose={menu.close}
-          title="Печати"
+          title={t.actions.print}
         >
           <PrinterIcon
             aria-hidden="true"
             className="size-4"
           />
-          Печати
+          {t.actions.print}
         </ActionButton>
         {shareUrl ? (
           <ActionButton
@@ -386,9 +395,7 @@ const ContextBar = ({
             }}
             onClose={menu.close}
             title={
-              copyState === 'idle'
-                ? 'Сподели го целиот распоред'
-                : copyLabels[copyState]
+              copyState === 'idle' ? t.actions.shareAll : copyLabel(copyState)
             }
           >
             {copyState === 'copied' ? (
@@ -402,7 +409,7 @@ const ContextBar = ({
                 className="size-4"
               />
             )}
-            {copyLabels[copyState]}
+            {copyLabel(copyState)}
           </ActionButton>
         ) : null}
         {onClear ? (
@@ -410,13 +417,13 @@ const ContextBar = ({
             disabled={cards.length === 0}
             onClick={onClear}
             onClose={menu.close}
-            title="Исчисти го целиот распоред"
+            title={t.actions.clearAll}
           >
             <Trash2Icon
               aria-hidden="true"
               className="size-4"
             />
-            Исчисти распоред
+            {t.actions.clear}
           </ActionButton>
         ) : null}
       </MoreActions>

@@ -1,11 +1,6 @@
-import type { NamedEntity } from '../../../api/src/types';
+import { t } from '@/lib/i18n';
 
-const yearNames = [
-  'Прва година',
-  'Втора година',
-  'Трета година',
-  'Четврта година',
-];
+import type { NamedEntity } from '../../../api/src/types';
 
 // EduPage uses both short codes (1г-КИ, 1y-SEIS) and longer archive
 // labels where the year may come after the group number.
@@ -13,7 +8,9 @@ const studyYear =
   /(?:^|\s)(?<year>[1-4])\s*(?:г(?:одина?)?|y(?:ear)?)(?=\s|-|$)/iu;
 
 export const groupByStudyYear = (entities: NamedEntity[]) => {
-  const years = [...yearNames, 'Други групи'].map((name) => ({
+  const { first, fourth, other, second, third } = t.studyYears;
+  const yearNames = [first, second, third, fourth];
+  const years = [...yearNames, other].map((name) => ({
     groups: [] as NamedEntity[],
     name,
   }));

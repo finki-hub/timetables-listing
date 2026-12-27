@@ -2,6 +2,8 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { BookmarkIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { courseName } from '@/lib/course-names';
+import { t } from '@/lib/i18n';
 import { cardTimeLabel, dayLabel } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
 
@@ -19,7 +21,7 @@ type LessonBookmarkProps = {
 
 const LessonSummary = ({ card }: { card: TimetableCard }) => (
   <span className="block space-y-1">
-    <span className="block font-medium">{card.subject.name}</span>
+    <span className="block font-medium">{courseName(card.subject.name)}</span>
     <span className="block text-xs text-muted-foreground">
       {dayLabel(card.dayIndex)},{' '}
       <span className="whitespace-nowrap tabular-nums">
@@ -44,7 +46,7 @@ const LessonBookmark = ({
   onToggle,
   saved,
 }: LessonBookmarkProps) => {
-  const action = saved ? 'Отстрани од мој распоред' : 'Додај во мој распоред';
+  const action = saved ? t.lesson.remove : t.lesson.add;
   const button = (
     <button
       aria-label={label ? `${action}: ${label}` : action}
@@ -84,13 +86,13 @@ const LessonBookmark = ({
         <Dialog.Overlay className="lesson-dialog fixed inset-0 z-50 bg-black/50" />
         <Dialog.Content className="lesson-dialog fixed inset-0 z-50 m-auto flex h-fit max-h-[85dvh] w-[min(26rem,92vw)] flex-col gap-4 rounded-xl border bg-card p-5 text-card-foreground shadow-xl">
           <Dialog.Title className="text-lg font-bold leading-6">
-            Преклопување на термини
+            {t.conflicts.title}
           </Dialog.Title>
           <div className="min-h-0 overflow-y-auto text-sm">
             <Dialog.Description className="mb-4 text-foreground">
               <LessonSummary card={card} />
             </Dialog.Description>
-            <p className="text-muted-foreground">Се преклопува со</p>
+            <p className="text-muted-foreground">{t.conflicts.with}</p>
             <ul className="mt-1 divide-y">
               {conflicts.map((other) => (
                 <li
@@ -108,7 +110,7 @@ const LessonBookmark = ({
                 type="button"
                 variant="ghost"
               >
-                Откажи
+                {t.conflicts.cancel}
               </Button>
             </Dialog.Close>
             <Dialog.Close asChild>
@@ -121,7 +123,7 @@ const LessonBookmark = ({
                   aria-hidden="true"
                   className="size-4"
                 />
-                Зачувај сепак
+                {t.conflicts.saveAnyway}
               </Button>
             </Dialog.Close>
           </div>

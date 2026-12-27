@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { ViewMode } from '@/lib/types';
 
+import { useCourseNames } from '@/hooks/use-course-names';
 import { fetchTimetable, fetchTimetables } from '@/lib/api';
 import { splitCardDays } from '@/lib/planner';
 import {
@@ -20,8 +21,10 @@ import type {
   TimetableListItem,
 } from '../../../api/src/types';
 
+type LoadErrorKind = 'network' | 'server';
+
 type LoadState = {
-  error: null | string;
+  error: LoadErrorKind | null;
   isListLoading: boolean;
   isTimetableLoading: boolean;
   timetable: null | ParsedTimetable;
@@ -116,14 +119,55 @@ const resolveEntity = ({
   );
 };
 
+const collator = new Intl.Collator('en');
+
+// Courses are found by their shown names too. Those that are not in
+// Macedonian no longer follow the order of the timetable.
+const shownCourses = (
+  courses: SearchOption[],
+  courseName: (name: string) => string,
+) => {
+  const shown = courses.map((course) => ({
+    course,
+    name: courseName(course.name),
+  }));
+  return shown.every(({ course, name }) => course.name === name)
+    ? courses
+    : shown
+        .toSorted((left, right) => collator.compare(left.name, right.name))
+        .map(({ course, name }) => ({
+          ...course,
+          aliases: [...(course.aliases ?? []), name],
+        }));
+};
+
+const useFilteredEntities = (
+  entities: SearchOption[],
+  query: string,
+  view: ViewMode,
+) => {
+  const courseName = useCourseNames();
+  const options = useMemo(
+    () => (view === 'subject' ? shownCourses(entities, courseName) : entities),
+    [courseName, entities, view],
+  );
+  const normalizedQuery = normalizeSearch(query);
+
+  return useMemo(
+    () =>
+      normalizedQuery.length === 0
+        ? options
+        : options.filter((entity) => matchesSearch(entity, normalizedQuery)),
+    [normalizedQuery, options],
+  );
+};
+
 const defaultTimetable = (timetables: TimetableListItem[]) =>
   timetables.find((timetable) => !timetable.hidden) ?? timetables.at(0) ?? null;
 
 // fetch rejects with a TypeError only when the request itself fails.
-const loadErrorMessage = (error: unknown) =>
-  error instanceof TypeError
-    ? 'Провери ја интернет конекцијата и обиди се повторно.'
-    : 'Серверот врати неочекуван одговор. Обиди се повторно подоцна.';
+const loadErrorKind = (error: unknown): LoadErrorKind =>
+  error instanceof TypeError ? 'network' : 'server';
 
 const useTimetable = ({
   entityId,
@@ -161,7 +205,7 @@ const useTimetable = ({
         if (!controller.signal.aborted) {
           setState((current) => ({
             ...current,
-            error: loadErrorMessage(error),
+            error: loadErrorKind(error),
             isListLoading: false,
             isTimetableLoading: false,
             timetable: null,
@@ -230,7 +274,7 @@ const useTimetable = ({
         if (!controller.signal.aborted) {
           setState((current) => ({
             ...current,
-            error: loadErrorMessage(error),
+            error: loadErrorKind(error),
             isTimetableLoading: false,
             timetable: null,
           }));
@@ -261,14 +305,7 @@ const useTimetable = ({
     () => entitiesForView(timetable, view),
     [timetable, view],
   );
-  const normalizedQuery = normalizeSearch(query);
-  const filteredEntities = useMemo(
-    () =>
-      normalizedQuery.length === 0
-        ? entities
-        : entities.filter((entity) => matchesSearch(entity, normalizedQuery)),
-    [entities, normalizedQuery],
-  );
+  const filteredEntities = useFilteredEntities(entities, query, view);
   // The preview stays put while the user searches. Only explicit
   // selections are written to the user's preferences.
   const selectedEntity = useMemo(

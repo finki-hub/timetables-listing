@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { format, t } from '@/lib/i18n';
 import { parseVersion, versionLabel } from '@/lib/schedule';
 
 import type { TimetableListItem } from '../../../api/src/types';
@@ -46,7 +47,9 @@ const VersionOptions = ({
               style={{ maxWidth: 'calc(100vw - 5rem)' }}
             >
               {versionLabel(version)}
-              {count === undefined ? null : ` · ${String(count)} зачувани`}
+              {count === undefined
+                ? null
+                : ` · ${format(t.versions.saved, { count })}`}
             </span>
           </SelectItem>
         );
@@ -71,7 +74,7 @@ const VersionSelect = ({
       value={selectedVersionId ?? ''}
     >
       <SelectTrigger
-        aria-label="Избери верзија на распоред"
+        aria-label={t.versions.label}
         className="min-w-0 gap-2 disabled:opacity-100 hover:border-primary/50 max-[23rem]:gap-1.5 max-[23rem]:px-2 lg:max-xl:gap-1.5 lg:max-xl:px-2 lg:max-xl:text-[13px] [&>span]:flex-1 [&>span]:text-left print:hidden"
         title={info?.label}
       >
@@ -84,7 +87,7 @@ const VersionSelect = ({
             isLoading ? (
               <Skeleton className="h-3 w-32 max-w-full" />
             ) : (
-              'Избери распоред'
+              t.versions.placeholder
             )
           }
         >
@@ -96,12 +99,12 @@ const VersionSelect = ({
       </SelectTrigger>
       <SelectContent>
         <VersionOptions
-          label="Тековни"
+          label={t.versions.current}
           savedCounts={savedCounts}
           versions={versions.filter((version) => !version.hidden)}
         />
         <VersionOptions
-          label="Архива"
+          label={t.versions.archive}
           savedCounts={savedCounts}
           versions={versions.filter((version) => version.hidden)}
         />
