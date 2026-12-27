@@ -1,5 +1,6 @@
 import { ArrowRightIcon, RadioIcon } from 'lucide-react';
 
+import { courseName } from '@/lib/course-names';
 import { format, t } from '@/lib/i18n';
 import {
   dayLabel,
@@ -35,7 +36,7 @@ const NowNextBanner = ({ cards, now }: NowNextBannerProps) => {
           />
           <span className="min-w-0">
             <strong className="text-foreground">{t.now.current}</strong>{' '}
-            {current.subject.name},{' '}
+            {courseName(current.subject.name)},{' '}
             {format(t.now.until, { time: current.endTime })} · {place(current)}
           </span>
         </p>
@@ -52,7 +53,7 @@ const NowNextBanner = ({ cards, now }: NowNextBannerProps) => {
             next.dayIndex === now.dayIndex
               ? t.now.today
               : dayLabel(next.dayIndex)}{' '}
-            {next.startTime} · {next.subject.name} · {place(next)}
+            {next.startTime} · {courseName(next.subject.name)} · {place(next)}
           </span>
         </p>
       ) : null}

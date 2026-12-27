@@ -28,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { courseName } from '@/lib/course-names';
 import { format, t } from '@/lib/i18n';
 import { conflictsWith, type Planner } from '@/lib/planner';
 import {
@@ -316,7 +317,7 @@ const LessonTime = ({
 const cardHeading = (card: TimetableCard, bySubject: boolean) =>
   bySubject && card.classes.length > 0
     ? card.classes.map((group) => group.short).join(', ')
-    : lessonTitle(card.subject.name);
+    : courseName(lessonTitle(card.subject.name));
 
 // Budget whole lines first. Only the space left after wrapping goes to
 // the original 6px extra inset, 4px section gaps and 2px detail gaps.
@@ -395,6 +396,7 @@ const CardBlock = ({
   const [openedByPointer, setOpenedByPointer] = useState(false);
   const copyRef = useRef<HTMLDivElement>(null);
   const conflicts = conflictsWith(card, planner.saved);
+  const heading = cardHeading(card, planner.view === 'subject');
   useEffect(() => {
     const box = copyRef.current;
     const article = box?.parentElement;
@@ -408,7 +410,7 @@ const CardBlock = ({
     return () => {
       observer.disconnect();
     };
-  }, [compact, card, planner.view]);
+  }, [compact, card, heading, planner.view]);
 
   return (
     <CardDetails
@@ -451,7 +453,7 @@ const CardBlock = ({
         />
         <Dialog.Trigger
           aria-label={format(t.lesson.details, {
-            lesson: `${card.subject.name}, ${cardTimeLabel(card)}`,
+            lesson: `${courseName(card.subject.name)}, ${cardTimeLabel(card)}`,
           })}
           className={cn(
             'absolute inset-0 cursor-pointer rounded-md focus-visible:outline-none print:hidden',
@@ -489,7 +491,7 @@ const CardBlock = ({
                 : 'pr-9',
             )}
           >
-            {cardHeading(card, planner.view === 'subject')}
+            {heading}
           </h3>
           <LessonEntities
             card={card}
@@ -506,7 +508,7 @@ const CardBlock = ({
           )}
           compact={compact}
           conflicts={conflicts}
-          label={`${card.subject.name}, ${cardTimeLabel(card)}`}
+          label={`${courseName(card.subject.name)}, ${cardTimeLabel(card)}`}
           onToggle={() => {
             planner.toggle(card.id);
           }}

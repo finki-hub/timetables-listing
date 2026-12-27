@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { ViewMode } from '@/lib/types';
 
+import { useCourseNames } from '@/hooks/use-course-names';
 import { fetchTimetable, fetchTimetables } from '@/lib/api';
 import { splitCardDays } from '@/lib/planner';
 import {
@@ -115,6 +116,49 @@ const resolveEntity = ({
     entities.find((entity) => entity.id === entityId) ??
     findEntityByName(entities, entityId, view === 'classroom') ??
     entities.find((entity) => entity.name === preferredName)
+  );
+};
+
+const collator = new Intl.Collator('en');
+
+// Courses are found by their shown names too. Those that are not in
+// Macedonian no longer follow the order of the timetable.
+const shownCourses = (
+  courses: SearchOption[],
+  courseName: (name: string) => string,
+) => {
+  const shown = courses.map((course) => ({
+    course,
+    name: courseName(course.name),
+  }));
+  return shown.every(({ course, name }) => course.name === name)
+    ? courses
+    : shown
+        .toSorted((left, right) => collator.compare(left.name, right.name))
+        .map(({ course, name }) => ({
+          ...course,
+          aliases: [...(course.aliases ?? []), name],
+        }));
+};
+
+const useFilteredEntities = (
+  entities: SearchOption[],
+  query: string,
+  view: ViewMode,
+) => {
+  const courseName = useCourseNames();
+  const options = useMemo(
+    () => (view === 'subject' ? shownCourses(entities, courseName) : entities),
+    [courseName, entities, view],
+  );
+  const normalizedQuery = normalizeSearch(query);
+
+  return useMemo(
+    () =>
+      normalizedQuery.length === 0
+        ? options
+        : options.filter((entity) => matchesSearch(entity, normalizedQuery)),
+    [normalizedQuery, options],
   );
 };
 
@@ -261,14 +305,7 @@ const useTimetable = ({
     () => entitiesForView(timetable, view),
     [timetable, view],
   );
-  const normalizedQuery = normalizeSearch(query);
-  const filteredEntities = useMemo(
-    () =>
-      normalizedQuery.length === 0
-        ? entities
-        : entities.filter((entity) => matchesSearch(entity, normalizedQuery)),
-    [entities, normalizedQuery],
-  );
+  const filteredEntities = useFilteredEntities(entities, query, view);
   // The preview stays put while the user searches. Only explicit
   // selections are written to the user's preferences.
   const selectedEntity = useMemo(

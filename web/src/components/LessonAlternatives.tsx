@@ -1,6 +1,7 @@
 import { TriangleAlertIcon } from 'lucide-react';
 
 import { LessonBookmark } from '@/components/LessonBookmark';
+import { courseName } from '@/lib/course-names';
 import { format, t } from '@/lib/i18n';
 import { alternativesFor, conflictsWith, type Planner } from '@/lib/planner';
 import { cardTimeLabel, dayLabel } from '@/lib/schedule';
@@ -58,7 +59,7 @@ const LessonAlternatives = ({ card, planner }: SelectionProps) => {
                     conflicts.length > 0
                       ? format(t.conflicts.withLessons, {
                           lessons: conflicts
-                            .map((lesson) => lesson.subject.name)
+                            .map((lesson) => courseName(lesson.subject.name))
                             .join(', '),
                         })
                       : undefined

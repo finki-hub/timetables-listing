@@ -16,6 +16,7 @@ import type { ViewMode } from '@/lib/types';
 
 import { LessonAlternatives } from '@/components/LessonAlternatives';
 import { LessonBookmark } from '@/components/LessonBookmark';
+import { courseName } from '@/lib/course-names';
 import { format, t } from '@/lib/i18n';
 import { cardTimeLabel, dayLabel, lessonTitle } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
@@ -113,7 +114,7 @@ const DetailsHeader = ({
 }) => (
   <div className="min-w-0">
     <Dialog.Title className="pr-20 text-lg font-bold leading-6">
-      {lessonTitle(card.subject.name)}
+      {courseName(lessonTitle(card.subject.name))}
     </Dialog.Title>
     <Dialog.Description className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
       <ClockIcon
@@ -199,7 +200,7 @@ const CardDetails = ({
                 />
                 {format(t.conflicts.inMySchedule, {
                   lessons: conflicts
-                    .map((other) => other.subject.name)
+                    .map((other) => courseName(other.subject.name))
                     .join(', '),
                 })}
               </p>

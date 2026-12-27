@@ -1,4 +1,5 @@
 import { DIRECTUS_URL } from '@/lib/constants';
+import { courseName } from '@/lib/course-names';
 import { t } from '@/lib/i18n';
 import { normalizeSearch } from '@/lib/schedule';
 
@@ -104,7 +105,7 @@ export const fetchExamSessionOptions = async (signal?: AbortSignal) => {
   return sessionOptions(sessions, lastDates);
 };
 
-const courseName = (link: unknown): null | string =>
+const linkedCourse = (link: unknown): null | string =>
   isRecord(link) && isRecord(link['course'])
     ? text(link['course']['name'])
     : null;
@@ -112,7 +113,7 @@ const courseName = (link: unknown): null | string =>
 const courseNames = (value: unknown): string[] =>
   Array.isArray(value)
     ? [
-        ...new Set(value.map(courseName).filter((name) => name !== null)),
+        ...new Set(value.map(linkedCourse).filter((name) => name !== null)),
       ].toSorted(collator.compare)
     : [];
 
@@ -172,13 +173,31 @@ export const dayLabel = (date: string): string => {
   return `${weekday ?? ''}, ${day}.${month}.${year}`;
 };
 
+// The title in the active language: each course it names, without the group,
+// rooms or note after it ("Дискретна математика - ПИТ").
+export const examTitle = ({ title }: Exam): string => {
+  const whole = courseName(title);
+  if (whole !== title) return whole;
+  return title
+    .split('/')
+    .map((part) => {
+      const name = part.split(' - ', 1).join('').split('(', 1).join('').trim();
+      return part.replace(name, () => courseName(name));
+    })
+    .join('/');
+};
+
 export const matchesExam = (exam: Exam, query: string): boolean => {
   const needle = normalizeSearch(query);
   return (
     needle === '' ||
-    [exam.title, ...exam.courses, exam.rooms ?? ''].some((value) =>
-      normalizeSearch(value).includes(needle),
-    )
+    [
+      exam.title,
+      examTitle(exam),
+      ...exam.courses,
+      ...exam.courses.map(courseName),
+      exam.rooms ?? '',
+    ].some((value) => normalizeSearch(value).includes(needle))
   );
 };
 

@@ -18,7 +18,8 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useExams } from '@/hooks/use-exams';
-import { type Exam, type ExamDay, examDays } from '@/lib/exams';
+import { courseName } from '@/lib/course-names';
+import { type Exam, type ExamDay, examDays, examTitle } from '@/lib/exams';
 import { t } from '@/lib/i18n';
 import { sessionLabel } from '@/lib/sessions';
 
@@ -42,9 +43,11 @@ const namesCourse = (title: string, name: string) =>
 
 const ExamRow = ({ exam }: { exam: Exam }) => {
   const time = timeLabel(exam);
-  const otherCourses = exam.courses.filter(
-    (name) => !namesCourse(exam.title, name),
-  );
+  const title = examTitle(exam);
+  const otherCourses = exam.courses
+    .filter((name) => !namesCourse(exam.title, name))
+    .map(courseName)
+    .filter((name) => name !== title);
 
   return (
     <li className="grid gap-x-4 gap-y-0.5 py-2 sm:grid-cols-[7.5rem_minmax(0,1fr)_minmax(0,14rem)]">
@@ -52,7 +55,7 @@ const ExamRow = ({ exam }: { exam: Exam }) => {
         {time}
       </span>
       <span className="min-w-0">
-        <span className="block text-sm font-medium">{exam.title}</span>
+        <span className="block text-sm font-medium">{title}</span>
         {otherCourses.length > 0 ? (
           <span className="block text-xs text-muted-foreground">
             {otherCourses.join(' · ')}

@@ -19,6 +19,7 @@ import {
 
 import { Button } from '@/components/ui/button';
 import { captureEvent } from '@/lib/analytics';
+import { courseName } from '@/lib/course-names';
 import { t } from '@/lib/i18n';
 import { buildCalendar, type DateRange } from '@/lib/schedule';
 
@@ -274,7 +275,13 @@ const ExportButton = ({
 
         downloadCalendar(
           buildCalendar({
-            cards,
+            cards: cards.map((card) => ({
+              ...card,
+              subject: {
+                ...card.subject,
+                name: courseName(card.subject.name),
+              },
+            })),
             name: title,
             // eslint-disable-next-line unicorn/prefer-temporal -- Temporal is not available in every supported browser.
             now: new Date(),

@@ -2,6 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { BookmarkIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { courseName } from '@/lib/course-names';
 import { t } from '@/lib/i18n';
 import { cardTimeLabel, dayLabel } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
@@ -20,7 +21,7 @@ type LessonBookmarkProps = {
 
 const LessonSummary = ({ card }: { card: TimetableCard }) => (
   <span className="block space-y-1">
-    <span className="block font-medium">{card.subject.name}</span>
+    <span className="block font-medium">{courseName(card.subject.name)}</span>
     <span className="block text-xs text-muted-foreground">
       {dayLabel(card.dayIndex)},{' '}
       <span className="whitespace-nowrap tabular-nums">

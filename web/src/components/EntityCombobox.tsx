@@ -13,6 +13,7 @@ import type { ViewMode } from '@/lib/types';
 
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { courseName } from '@/lib/course-names';
 import { t } from '@/lib/i18n';
 import { groupByStudyYear } from '@/lib/study-years';
 import { cn } from '@/lib/utils';
@@ -83,6 +84,9 @@ const OptionLabel = ({ name }: { name: string }) => (
   </span>
 );
 
+const entityLabel = (entity: NamedEntity, view: ViewMode) =>
+  view === 'subject' ? courseName(entity.name) : entity.name;
+
 const PickerSkeleton = ({ view }: { view: ViewMode }) => (
   <div
     aria-hidden="true"
@@ -113,7 +117,8 @@ const PickerSkeleton = ({ view }: { view: ViewMode }) => (
 const MobileSelection = ({
   isLoading,
   selectedEntity,
-}: Pick<EntityComboboxProps, 'isLoading' | 'selectedEntity'>) => {
+  view,
+}: Pick<EntityComboboxProps, 'isLoading' | 'selectedEntity' | 'view'>) => {
   if (!isLoading && !selectedEntity) return null;
   return (
     <span className="pointer-events-none absolute inset-1 flex items-center gap-1 bg-background px-2 text-sm leading-4 font-semibold max-[375px]:text-xs lg:hidden">
@@ -123,7 +128,7 @@ const MobileSelection = ({
         </span>
       ) : (
         <span className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">
-          {selectedEntity?.name}
+          {selectedEntity ? entityLabel(selectedEntity, view) : null}
         </span>
       )}
       <ChevronDownIcon
@@ -242,6 +247,7 @@ const EntityCombobox = ({
           <MobileSelection
             isLoading={isLoading}
             selectedEntity={selectedEntity}
+            view={view}
           />
         )}
         {query ? (
@@ -320,7 +326,7 @@ const EntityCombobox = ({
                 tabIndex={-1}
                 type="button"
               >
-                <OptionLabel name={entity.name} />
+                <OptionLabel name={entityLabel(entity, view)} />
               </button>
             ))}
           </div>

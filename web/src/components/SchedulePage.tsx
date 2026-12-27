@@ -16,6 +16,7 @@ import { TimetableGrid } from '@/components/TimetableGrid';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { VersionSelect } from '@/components/VersionSelect';
+import { courseName } from '@/lib/course-names';
 import { t } from '@/lib/i18n';
 import {
   findConflicts,
@@ -238,8 +239,15 @@ const ScheduleHeading = ({
   </div>
 );
 
-const scheduleTitle = (isMyPage: boolean, entity: NamedEntity | null) =>
-  isMyPage ? t.pages.my : (entity?.name ?? t.schedule.title);
+const scheduleTitle = (
+  isMyPage: boolean,
+  entity: NamedEntity | null,
+  view: ViewMode,
+) => {
+  if (isMyPage) return t.pages.my;
+  if (!entity) return t.schedule.title;
+  return view === 'subject' ? courseName(entity.name) : entity.name;
+};
 
 const ArchiveNotice = ({
   onOpenVersion,
@@ -357,7 +365,11 @@ const SchedulePage = ({
     meta.versionId,
   ]);
   const { cards, change, filter } = useLessonFilter(source, scope);
-  const title = scheduleTitle(isMyPage, timetable.selectedEntity);
+  const title = scheduleTitle(
+    isMyPage,
+    timetable.selectedEntity,
+    urlState.view,
+  );
   const [listView, setListView] = useState(false);
   const barActions = isMyPage
     ? { onClear: clearUndo.clear }

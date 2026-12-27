@@ -4,8 +4,8 @@ import { tr } from './locales/tr';
 
 // Every UI string lives here and in locales/, in the dictionary shape used by
 // the other FINKI Hub sites: Macedonian, English, Albanian and Turkish. The
-// names of subjects, professors, rooms and groups come from the faculty and
-// stay as they are.
+// names of professors, rooms and groups come from the faculty and stay as
+// they are; see course-names.ts for those of the courses.
 
 const mk = {
   actions: {
