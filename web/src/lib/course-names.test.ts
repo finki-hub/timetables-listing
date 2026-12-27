@@ -25,8 +25,12 @@ const rows = [
     name_en: 'Mathematics 1',
   },
   {
-    // Another course's current name is not taken over.
-    curricula: [{ entry: { name: 'Сајбер безбедност' } }, { entry: null }],
+    // Other courses' current names are not taken over.
+    curricula: [
+      { entry: { name: 'Сајбер безбедност' } },
+      { entry: { name: 'Без превод' } },
+      { entry: null },
+    ],
     name: 'Дискретна математика',
     name_en: 'Discrete mathematics',
   },
@@ -99,6 +103,18 @@ describe('course names', () => {
     expect(
       examTitle({ ...exam, title: 'Калкулус / Без превод (223, АМФ)' }),
     ).toBe('Mathematics 1 / Без превод (223, АМФ)');
+    for (const [title, shown] of [
+      ['Калкулус / Математика 1 (223)', 'Mathematics 1 (223)'],
+      [
+        'Дискретна математика и Математика 1',
+        'Discrete mathematics и Mathematics 1',
+      ],
+      ['Математика 12', 'Математика 12'],
+      ['C / C++', 'C / C++'],
+      ['C / C++ / Калкулус', 'C / C++ / Mathematics 1'],
+    ] as const) {
+      expect(examTitle({ ...exam, title })).toBe(shown);
+    }
     expect(matchesExam(exam, 'discrete')).toBe(true);
     expect(matchesExam(exam, 'дискретна')).toBe(true);
 

@@ -31,21 +31,22 @@ export const buildEnglishNames = (
   const names = new Map<string, string>();
   const courses = rows.filter(isRecord);
   const add = (name: unknown, english: unknown) => {
-    if (typeof name !== 'string' || typeof english !== 'string') return;
+    if (typeof name !== 'string') return;
     // The search form also evens out letter case and Latin lookalikes.
     const key = normalizeSearch(name);
-    if (key !== '' && english !== '' && !names.has(key)) {
-      names.set(key, english);
+    if (key !== '' && !names.has(key)) {
+      names.set(key, typeof english === 'string' ? english : '');
     }
   };
 
-  // A current name wins over another course's earlier one.
+  // A current name wins over another course's earlier one, even when it has
+  // no English name.
   for (const course of courses) add(course['name'], course['name_en']);
   for (const course of courses) {
     const earlier = accreditedNames(course['curricula']);
     for (const name of earlier) add(name, course['name_en']);
   }
-  return names;
+  return new Map([...names].filter(([, english]) => english !== ''));
 };
 
 export const createCourseNamer = (

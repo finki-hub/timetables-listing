@@ -173,18 +173,55 @@ export const dayLabel = (date: string): string => {
   return `${weekday ?? ''}, ${day}.${month}.${year}`;
 };
 
+const followedByWord = /^\s*[\p{Letter}\p{Number}]/u;
+
+// Whether the title begins with the whole name of the course: "Дискретна
+// математика - ПИТ" names "Дискретна математика", "Калкулус 2" does not name
+// "Калкулус".
+export const namesCourse = (title: string, name: string) =>
+  title.startsWith(name) && !followedByWord.test(title.slice(name.length));
+
+const endsInLetter = /\p{Letter}$/u;
+const continuesName = /^(?:\p{Letter}|\s*\p{Number})/u;
+
+const translateCourse = (title: string, name: string) => {
+  const start = title.indexOf(name);
+  if (start === -1) return title;
+  const before = title.slice(0, start);
+  const after = title.slice(start + name.length);
+  return endsInLetter.test(before) || continuesName.test(after)
+    ? title
+    : before + courseName(name) + after;
+};
+
+// The part of a title before a group, rooms or a note.
+const nameIn = (part: string) =>
+  part.split(' - ', 1).join('').split('(', 1).join('').trim();
+
 // The title in the active language: each course it names, without the group,
 // rooms or note after it ("Дискретна математика - ПИТ").
-export const examTitle = ({ title }: Exam): string => {
+export const examTitle = ({ courses, title }: Exam): string => {
   const whole = courseName(title);
   if (whole !== title) return whole;
-  return title
-    .split('/')
-    .map((part) => {
-      const name = part.split(' - ', 1).join('').split('(', 1).join('').trim();
-      return part.replace(name, () => courseName(name));
-    })
-    .join('/');
+  // The longest first: "Калкулус" can be a part of another course's name.
+  const names = courses.toSorted((left, right) => right.length - left.length);
+  let shown = title;
+  for (const name of names) shown = translateCourse(shown, name);
+  const parts = shown.split('/').map((part) => {
+    const name = nameIn(part);
+    return part.replace(name, () => courseName(name));
+  });
+  // Two names of one course can share an English name.
+  return parts.join('/') === title
+    ? title
+    : parts
+        .filter((part, index) =>
+          parts
+            .slice(index + 1)
+            .every((later) => nameIn(later) !== part.trim()),
+        )
+        .join('/')
+        .trim();
 };
 
 export const matchesExam = (exam: Exam, query: string): boolean => {

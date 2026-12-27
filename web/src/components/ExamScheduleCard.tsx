@@ -19,7 +19,13 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { useExams } from '@/hooks/use-exams';
 import { courseName } from '@/lib/course-names';
-import { type Exam, type ExamDay, examDays, examTitle } from '@/lib/exams';
+import {
+  type Exam,
+  type ExamDay,
+  examDays,
+  examTitle,
+  namesCourse,
+} from '@/lib/exams';
 import { t } from '@/lib/i18n';
 import { sessionLabel } from '@/lib/sessions';
 
@@ -33,21 +39,12 @@ const timeLabel = (exam: Exam) => {
   return exam.ends === null ? exam.starts : `${exam.starts} – ${exam.ends}`;
 };
 
-const followedByWord = /^\s*[\p{Letter}\p{Number}]/u;
-
-// Whether the title begins with the whole name of the course: "Дискретна
-// математика - ПИТ" names "Дискретна математика", "Калкулус 2" does not name
-// "Калкулус".
-const namesCourse = (title: string, name: string) =>
-  title.startsWith(name) && !followedByWord.test(title.slice(name.length));
-
 const ExamRow = ({ exam }: { exam: Exam }) => {
   const time = timeLabel(exam);
   const title = examTitle(exam);
-  const otherCourses = exam.courses
-    .filter((name) => !namesCourse(exam.title, name))
-    .map(courseName)
-    .filter((name) => name !== title);
+  const otherCourses = [...new Set(exam.courses.map(courseName))].filter(
+    (name) => !namesCourse(title, name),
+  );
 
   return (
     <li className="grid gap-x-4 gap-y-0.5 py-2 sm:grid-cols-[7.5rem_minmax(0,1fr)_minmax(0,14rem)]">

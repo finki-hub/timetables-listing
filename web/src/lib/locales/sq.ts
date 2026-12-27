@@ -77,7 +77,7 @@ export const sq = {
     close: 'Mbyll',
     details: 'Detaje: {lesson}',
     noClassroom: 'Pa sallë',
-    otherSlots: 'Orare të tjera',
+    otherSlots: 'Termine të tjera',
     remove: 'Hiq nga orari im',
     teachers: 'Profesorët',
   },
