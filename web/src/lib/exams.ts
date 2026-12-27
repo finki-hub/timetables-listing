@@ -1,4 +1,5 @@
 import { DIRECTUS_URL } from '@/lib/constants';
+import { t } from '@/lib/i18n';
 import { normalizeSearch } from '@/lib/schedule';
 
 // The exams FINKI Hub imports from the Excel schedules of the exam sessions
@@ -30,19 +31,7 @@ export type ExamSessionOption = {
   name: string;
 };
 
-const weekdays = [
-  'Недела',
-  'Понеделник',
-  'Вторник',
-  'Среда',
-  'Четврток',
-  'Петок',
-  'Сабота',
-] as const;
-
 const datePattern = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/u;
-
-const BY_ARRANGEMENT_LABEL = 'По договор';
 
 const collator = new Intl.Collator('mk');
 
@@ -171,14 +160,15 @@ const weekdayOf = (year: number, month: number, day: number): number => {
   );
 };
 
-// "Понеделник, 16.11.2026" for 2026-11-16.
+// "Monday, 16.11.2026" for 2026-11-16.
 export const dayLabel = (date: string): string => {
   const groups = datePattern.exec(date)?.groups;
   if (groups === undefined) {
     return date;
   }
   const { day = '', month = '', year = '' } = groups;
-  const weekday = weekdays[weekdayOf(Number(year), Number(month), Number(day))];
+  const sundayFirst = weekdayOf(Number(year), Number(month), Number(day));
+  const weekday = [...t.workDays, ...t.weekend].at(sundayFirst - 1);
   return `${weekday ?? ''}, ${day}.${month}.${year}`;
 };
 
@@ -226,7 +216,7 @@ export const examDays = (exams: Exam[], query = ''): ExamDay[] => {
     days.push({
       date: null,
       exams: arranged.toSorted(byTime),
-      label: BY_ARRANGEMENT_LABEL,
+      label: t.exams.byArrangement,
     });
   }
   return days;

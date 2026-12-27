@@ -16,6 +16,7 @@ import { TimetableGrid } from '@/components/TimetableGrid';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { VersionSelect } from '@/components/VersionSelect';
+import { t } from '@/lib/i18n';
 import {
   findConflicts,
   isWithinRange,
@@ -92,8 +93,8 @@ const ConflictNotice = ({ count }: { count: number }) => (
       className="size-4 shrink-0 text-destructive"
     />
     <span>
-      {count} <span className="max-sm:hidden">термини се преклопуваат.</span>
-      <span className="sm:hidden">преклопени</span>
+      {count} <span className="max-sm:hidden">{t.conflicts.count}</span>
+      <span className="sm:hidden">{t.conflicts.countShort}</span>
     </span>
   </output>
 );
@@ -184,14 +185,14 @@ const PersonalStatus = ({
   if (clearUndo.hasUndo) {
     return (
       <output className="flex items-center gap-2 max-lg:col-span-full max-lg:row-start-2 text-sm print:hidden">
-        <span>Распоредот е исчистен.</span>
+        <span>{t.actions.cleared}</span>
         <Button
           onClick={clearUndo.undo}
           size="sm"
           type="button"
           variant="outline"
         >
-          Врати
+          {t.actions.undo}
         </Button>
       </output>
     );
@@ -238,7 +239,7 @@ const ScheduleHeading = ({
 );
 
 const scheduleTitle = (isMyPage: boolean, entity: NamedEntity | null) =>
-  isMyPage ? 'Мој распоред' : (entity?.name ?? 'Распоред');
+  isMyPage ? t.pages.my : (entity?.name ?? t.schedule.title);
 
 const ArchiveNotice = ({
   onOpenVersion,
@@ -251,13 +252,13 @@ const ArchiveNotice = ({
   if (!current || !timetable.selectedVersion?.hidden) return null;
   return (
     <Notice
-      actionLabel="Отвори тековен"
+      actionLabel={t.actions.openCurrent}
       icon={ArchiveIcon}
       onAction={() => {
         onOpenVersion(current.id);
       }}
     >
-      Гледаш архивска верзија на распоредот.
+      {t.actions.archived}
     </Notice>
   );
 };
@@ -376,13 +377,14 @@ const SchedulePage = ({
     onSelectEntity(urlState.view, entity, urlState.query);
   };
 
+  const siteTitle = t.app.title;
   useEffect(() => {
-    document.title = `${title} · ФИНКИ Хаб / Распореди`;
+    document.title = `${title} · ${siteTitle}`;
 
     return () => {
-      document.title = 'ФИНКИ Хаб / Распореди';
+      document.title = siteTitle;
     };
-  }, [title]);
+  }, [siteTitle, title]);
 
   return (
     <div className="schedule-layout relative grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[16.5rem_minmax(0,1fr)] lg:gap-x-5 lg:gap-y-2 xl:grid-cols-[18.5rem_minmax(0,1fr)] 2xl:grid-cols-[20rem_minmax(0,1fr)] print:block">
@@ -466,7 +468,7 @@ const SchedulePage = ({
       >
         {timetable.error ? (
           <LoadError
-            message={timetable.error}
+            message={t.loadError[timetable.error]}
             onRetry={timetable.retry}
           />
         ) : null}

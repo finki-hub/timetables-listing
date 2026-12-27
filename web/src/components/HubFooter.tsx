@@ -8,38 +8,44 @@ import {
 } from 'lucide-react';
 import { siDiscord, siGithub } from 'simple-icons';
 
+import { currentLanguage, t } from '@/lib/i18n';
+
 const DISCORD_URL = 'https://discord.gg/finki-studenti-810997107376914444';
 const GITHUB_URL = 'https://github.com/finki-hub';
 
-// Sorted by their Macedonian names, the only language of this site.
 const platforms = [
-  {
-    href: 'https://courses.finki-hub.com',
-    icon: BookOpenIcon,
-    label: 'Предмети',
-  },
+  { href: 'https://courses.finki-hub.com', icon: BookOpenIcon, id: 'courses' },
   {
     href: 'https://recordings.finki-hub.com',
     icon: VideoIcon,
-    label: 'Снимки',
+    id: 'recordings',
   },
   {
     href: 'https://theses.finki-hub.com',
     icon: GraduationCapIcon,
-    label: 'Трудови',
+    id: 'theses',
   },
   {
     href: 'https://payments.finki-hub.com',
     icon: CreditCardIcon,
-    label: 'Уплатници',
+    id: 'payments',
   },
-  {
-    href: 'https://chat.finki-hub.com',
-    icon: MessagesSquareIcon,
-    label: 'Чат',
-  },
-  { href: 'https://shell.finki-hub.com', icon: TerminalIcon, label: 'Школка' },
-];
+  { href: 'https://chat.finki-hub.com', icon: MessagesSquareIcon, id: 'chat' },
+  { href: 'https://shell.finki-hub.com', icon: TerminalIcon, id: 'shell' },
+] as const;
+
+// Sorted by their names in the language.
+const platformLinks = () => {
+  const collator = new Intl.Collator(currentLanguage());
+
+  return platforms
+    .map(({ href, icon, id }) => ({
+      href,
+      icon,
+      label: t.footer.platforms[id],
+    }))
+    .toSorted((left, right) => collator.compare(left.label, right.label));
+};
 
 const socials = [
   { href: GITHUB_URL, icon: siGithub },
@@ -63,13 +69,10 @@ export const HubFooter = () => (
           src="/logo.png"
           width={32}
         />
-        ФИНКИ Хаб
+        {t.app.home}
       </a>
       <div className="col-span-full row-start-2 grid gap-1 text-pretty lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:border-s lg:ps-5">
-        <p>
-          ФИНКИ Хаб е независна студентска организација која не е поврзана со
-          ФИНКИ или УКИМ.
-        </p>
+        <p>{t.footer.disclaimer}</p>
       </div>
       <div className="col-start-2 row-start-1 flex items-center gap-2 lg:col-start-3">
         {socials.map(({ href, icon }) => (
@@ -93,12 +96,12 @@ export const HubFooter = () => (
         ))}
       </div>
       <nav
-        aria-label="Други платформи"
+        aria-label={t.footer.otherPlatforms}
         className="col-span-full grid gap-y-1 lg:grid-cols-subgrid lg:items-center"
       >
-        <span className="font-medium">Други платформи</span>
+        <span className="font-medium">{t.footer.otherPlatforms}</span>
         <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-foreground min-[23rem]:grid-cols-3 md:flex md:flex-wrap md:gap-x-6 lg:col-span-2 lg:ps-5">
-          {platforms.map(({ href, icon: Icon, label }) => (
+          {platformLinks().map(({ href, icon: Icon, label }) => (
             <a
               className="inline-flex min-h-9 items-center gap-1.5 rounded-sm py-1.5 font-medium underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               href={href}

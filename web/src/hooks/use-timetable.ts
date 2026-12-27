@@ -20,8 +20,10 @@ import type {
   TimetableListItem,
 } from '../../../api/src/types';
 
+type LoadErrorKind = 'network' | 'server';
+
 type LoadState = {
-  error: null | string;
+  error: LoadErrorKind | null;
   isListLoading: boolean;
   isTimetableLoading: boolean;
   timetable: null | ParsedTimetable;
@@ -120,10 +122,8 @@ const defaultTimetable = (timetables: TimetableListItem[]) =>
   timetables.find((timetable) => !timetable.hidden) ?? timetables.at(0) ?? null;
 
 // fetch rejects with a TypeError only when the request itself fails.
-const loadErrorMessage = (error: unknown) =>
-  error instanceof TypeError
-    ? 'Провери ја интернет конекцијата и обиди се повторно.'
-    : 'Серверот врати неочекуван одговор. Обиди се повторно подоцна.';
+const loadErrorKind = (error: unknown): LoadErrorKind =>
+  error instanceof TypeError ? 'network' : 'server';
 
 const useTimetable = ({
   entityId,
@@ -161,7 +161,7 @@ const useTimetable = ({
         if (!controller.signal.aborted) {
           setState((current) => ({
             ...current,
-            error: loadErrorMessage(error),
+            error: loadErrorKind(error),
             isListLoading: false,
             isTimetableLoading: false,
             timetable: null,
@@ -230,7 +230,7 @@ const useTimetable = ({
         if (!controller.signal.aborted) {
           setState((current) => ({
             ...current,
-            error: loadErrorMessage(error),
+            error: loadErrorKind(error),
             isTimetableLoading: false,
             timetable: null,
           }));

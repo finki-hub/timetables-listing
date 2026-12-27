@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { t } from '@/lib/i18n';
 
 type LoadErrorProps = {
   message: string;
@@ -11,7 +12,7 @@ const LoadError = ({ message, onRetry }: LoadErrorProps) => (
     role="alert"
   >
     <h3 className="text-lg font-semibold text-destructive">
-      Не може да се вчитаат податоците
+      {t.loadError.title}
     </h3>
     <p className="mt-1 text-sm text-muted-foreground">{message}</p>
     <Button
@@ -21,7 +22,7 @@ const LoadError = ({ message, onRetry }: LoadErrorProps) => (
       type="button"
       variant="outline"
     >
-      Обиди се повторно
+      {t.loadError.retry}
     </Button>
   </div>
 );

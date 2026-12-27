@@ -13,6 +13,7 @@ import type { ViewMode } from '@/lib/types';
 
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { t } from '@/lib/i18n';
 import { groupByStudyYear } from '@/lib/study-years';
 import { cn } from '@/lib/utils';
 
@@ -245,7 +246,7 @@ const EntityCombobox = ({
         )}
         {query ? (
           <button
-            aria-label="Исчисти пребарување"
+            aria-label={t.search.clear}
             className="absolute top-1/2 right-1 hidden size-8 -translate-y-1/2 place-items-center rounded-md group-focus-within:grid hover:bg-muted lg:grid"
             onClick={() => {
               onQueryChange('');
@@ -286,7 +287,7 @@ const EntityCombobox = ({
         {isLoading ? <PickerSkeleton view={view} /> : null}
         {!isLoading && query && options.length === 0 ? (
           <p className="p-3 text-center text-sm text-muted-foreground">
-            Нема совпаѓања
+            {t.search.empty}
           </p>
         ) : null}
         {sections.map(({ groups, name }) => (

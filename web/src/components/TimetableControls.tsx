@@ -2,6 +2,7 @@ import type { ViewMode } from '@/lib/types';
 
 import { EntityCombobox } from '@/components/EntityCombobox';
 import { ViewTabs } from '@/components/ViewTabs';
+import { t } from '@/lib/i18n';
 
 import type { NamedEntity } from '../../../api/src/types';
 
@@ -14,13 +15,6 @@ type TimetableControlsProps = {
   query: string;
   selectedEntity: NamedEntity | null;
   view: ViewMode;
-};
-
-const searchPlaceholders: Record<ViewMode, string> = {
-  class: 'Пребарај група',
-  classroom: 'Пребарај просторија',
-  subject: 'Пребарај предмет',
-  teacher: 'Пребарај професор',
 };
 
 const TimetableControls = ({
@@ -46,7 +40,7 @@ const TimetableControls = ({
       entities={entities}
       isLoading={isLoading}
       key={view}
-      label={searchPlaceholders[view]}
+      label={t.search[view]}
       onQueryChange={onQueryChange}
       onSelect={onEntityChange}
       query={query}

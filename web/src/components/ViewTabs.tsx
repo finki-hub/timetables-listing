@@ -1,26 +1,22 @@
 import type { ViewMode } from '@/lib/types';
 
 import { SegmentedTabs } from '@/components/SegmentedTabs';
+import { t } from '@/lib/i18n';
 
 type ViewTabsProps = {
   activeView: ViewMode;
   onChange: (view: ViewMode) => void;
 };
 
-const viewTabs: Array<{ label: string; value: ViewMode }> = [
-  { label: 'Групи', value: 'class' },
-  { label: 'Предмети', value: 'subject' },
-  { label: 'Професори', value: 'teacher' },
-  { label: 'Простории', value: 'classroom' },
-];
+const views: ViewMode[] = ['class', 'subject', 'teacher', 'classroom'];
 
 const ViewTabs = ({ activeView, onChange }: ViewTabsProps) => (
   <SegmentedTabs
     activeValue={activeView}
-    ariaLabel="Приказ"
+    ariaLabel={t.views.label}
     onChange={onChange}
     panelId="schedule-panel"
-    tabs={viewTabs}
+    tabs={views.map((value) => ({ label: t.views[value], value }))}
   />
 );
 

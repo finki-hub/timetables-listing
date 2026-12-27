@@ -1,5 +1,6 @@
 import { ArrowRightIcon, RadioIcon } from 'lucide-react';
 
+import { format, t } from '@/lib/i18n';
 import {
   dayLabel,
   getNowNext,
@@ -15,7 +16,7 @@ type NowNextBannerProps = {
 };
 
 const place = (card: TimetableCard) =>
-  card.classrooms.map((room) => room.short).join(', ') || 'Без просторија';
+  card.classrooms.map((room) => room.short).join(', ') || t.lesson.noClassroom;
 
 const NowNextBanner = ({ cards, now }: NowNextBannerProps) => {
   const { current, next } = getNowNext(cards, now);
@@ -33,8 +34,9 @@ const NowNextBanner = ({ cards, now }: NowNextBannerProps) => {
             className="mt-0.5 size-4 shrink-0 text-primary"
           />
           <span className="min-w-0">
-            <strong className="text-foreground">Сега:</strong>{' '}
-            {current.subject.name}, до {current.endTime} · {place(current)}
+            <strong className="text-foreground">{t.now.current}</strong>{' '}
+            {current.subject.name},{' '}
+            {format(t.now.until, { time: current.endTime })} · {place(current)}
           </span>
         </p>
       ) : null}
@@ -45,10 +47,10 @@ const NowNextBanner = ({ cards, now }: NowNextBannerProps) => {
             className="mt-0.5 size-4 shrink-0 text-primary"
           />
           <span className="min-w-0">
-            <strong className="text-foreground">Следно:</strong>{' '}
+            <strong className="text-foreground">{t.now.next}</strong>{' '}
             {toMinutes(next.startTime) > now.minutes &&
             next.dayIndex === now.dayIndex
-              ? 'денес'
+              ? t.now.today
               : dayLabel(next.dayIndex)}{' '}
             {next.startTime} · {next.subject.name} · {place(next)}
           </span>
