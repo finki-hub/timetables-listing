@@ -34,7 +34,7 @@ export const tr = {
     withLessons: '{lessons} ile çakışıyor',
   },
   exams: {
-    byArrangement: 'Anlaşmaya göre',
+    byArrangement: 'Hocayla kararlaştırılacak',
     description:
       'Sınav dönemi programındaki her sınavın tarihi, saati ve derslikleri.',
     empty: 'Aramanızla eşleşen sınav yok.',
