@@ -11,6 +11,8 @@ export const sq = {
     hideLink: 'Fshih lidhjen',
     more: 'Më shumë opsione',
     openCurrent: 'Hap aktualin',
+    outdated:
+      'Orari u kontrollua për herë të fundit: {date}. Mund të ketë ndryshime më të reja.',
     print: 'Printo',
     share: 'Shpërndaj',
     shareAll: 'Shpërndaj gjithë orarin',

@@ -11,6 +11,8 @@ export const en = {
     hideLink: 'Hide link',
     more: 'More options',
     openCurrent: 'Open current',
+    outdated:
+      'The schedule was last checked: {date}. There may be newer changes.',
     print: 'Print',
     share: 'Share',
     shareAll: 'Share the whole schedule',

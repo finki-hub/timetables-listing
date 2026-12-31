@@ -40,6 +40,19 @@ const parseResponse = async <Data>(response: Response): Promise<Data> => {
   return payload as Data;
 };
 
+// The API asks EduPage every hour, so a day without an answer is an outage.
+const OUTDATED_MS = 24 * 60 * 60 * 1_000;
+
+// When EduPage last gave a timetable, if that is over a day ago.
+export const outdatedSince = (
+  fetchedAt: null | string,
+  now: number,
+): null | number => {
+  const time = Number(fetchedAt);
+
+  return time > 0 && now - time > OUTDATED_MS ? time : null;
+};
+
 export const fetchTimetables = async (
   signal?: AbortSignal,
 ): Promise<TimetableListItem[]> => {
@@ -51,8 +64,14 @@ export const fetchTimetables = async (
 export const fetchTimetable = async (
   id: string,
   signal?: AbortSignal,
-): Promise<ParsedTimetable> => {
+): Promise<{ outdatedSince: null | number; timetable: ParsedTimetable }> => {
   const response = await fetch(apiUrl(`/timetables/${id}`), { signal });
 
-  return parseResponse<ParsedTimetable>(response);
+  return {
+    outdatedSince: outdatedSince(
+      response.headers.get('X-Timetables-Fetched-At'),
+      Date.now(),
+    ),
+    timetable: await parseResponse<ParsedTimetable>(response),
+  };
 };

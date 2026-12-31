@@ -17,7 +17,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { VersionSelect } from '@/components/VersionSelect';
 import { courseName } from '@/lib/course-names';
-import { t } from '@/lib/i18n';
+import { dayLabel } from '@/lib/exams';
+import { format, t } from '@/lib/i18n';
 import {
   findConflicts,
   isWithinRange,
@@ -25,6 +26,7 @@ import {
   type LessonType,
   parseVersion,
   type SkopjeNow,
+  skopjeNow,
 } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
 
@@ -101,10 +103,10 @@ const ConflictNotice = ({ count }: { count: number }) => (
 );
 
 type NoticeProps = {
-  actionLabel: string;
+  actionLabel?: string;
   children: ReactNode;
   icon: LucideIcon;
-  onAction: () => void;
+  onAction?: () => void;
 };
 
 const Notice = ({
@@ -121,14 +123,16 @@ const Notice = ({
       />
       <span className="min-w-0">{children}</span>
     </span>
-    <Button
-      onClick={onAction}
-      size="sm"
-      type="button"
-      variant="outline"
-    >
-      {actionLabel}
-    </Button>
+    {onAction ? (
+      <Button
+        onClick={onAction}
+        size="sm"
+        type="button"
+        variant="outline"
+      >
+        {actionLabel}
+      </Button>
+    ) : null}
   </output>
 );
 
@@ -270,6 +274,13 @@ const ArchiveNotice = ({
     </Notice>
   );
 };
+
+const OutdatedNotice = ({ since }: { since: null | number }) =>
+  since === null ? null : (
+    <Notice icon={TriangleAlertIcon}>
+      {format(t.actions.outdated, { date: dayLabel(skopjeNow(since).date) })}
+    </Notice>
+  );
 
 // My schedule has no view tabs, so its panel is not a tabpanel.
 const panelTabAttributes = (isMyPage: boolean, view: ViewMode) =>
@@ -491,6 +502,7 @@ const SchedulePage = ({
           }}
           timetable={timetable}
         />
+        <OutdatedNotice since={timetable.outdatedSince} />
 
         <h2 className="hidden print:block">
           {title} · {meta.versionText}
