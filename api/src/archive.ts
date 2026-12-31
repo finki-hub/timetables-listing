@@ -12,9 +12,8 @@ import { timetableListItemSchema } from '@/schemas.js';
 // when each was uploaded. A response is stored without the change counter
 // EduPage sometimes appends ("ce"), so the same timetable is stored once.
 
-// An archived value and when EduPage gave it, in epoch milliseconds. The
-// archive is written only when a response differs, so its upload time is when
-// the value was first seen.
+// An archived value and when EduPage last gave it, in epoch milliseconds: the
+// newest copy is written again on every response, so that is its upload time.
 export type Archived<T> = {
   fetchedAt: number;
   value: T;
@@ -72,18 +71,27 @@ export const mergeListings = (
 
 export const readListing = async (
   bucket: R2Bucket,
-): Promise<Archived<TimetableListItem[]> | null> => {
+): Promise<(Archived<TimetableListItem[]> & { etag: string }) | null> => {
   const object = await bucket.get(LIST_KEY);
 
   return object === null
     ? null
     : {
+        etag: object.etag,
         fetchedAt: object.uploaded.getTime(),
         value: timetableListItemSchema.array().parse(await object.json()),
       };
 };
 
-// Archives a raw listing and returns the merged listing.
+// An unchanged copy is written again only for its upload time, so never over
+// one that another request wrote meanwhile.
+const unlessReplaced = (etag: string) => ({
+  httpMetadata: JSON_METADATA,
+  onlyIf: { etagMatches: etag },
+});
+
+// Archives a raw listing and returns the merged listing. list.json is written
+// even when nothing changed, for its upload time.
 export const archiveListing = async (
   bucket: R2Bucket,
   text: string,
@@ -97,11 +105,15 @@ export const archiveListing = async (
   const archived = stored?.value ?? [];
   const merged = mergeListings(archived, listed);
 
-  if (JSON.stringify(merged) !== JSON.stringify(archived)) {
-    await bucket.put(LIST_KEY, JSON.stringify(merged), {
-      httpMetadata: JSON_METADATA,
-    });
-  }
+  const isNew = JSON.stringify(merged) !== JSON.stringify(archived);
+
+  await bucket.put(
+    LIST_KEY,
+    JSON.stringify(merged),
+    stored === null || isNew
+      ? { httpMetadata: JSON_METADATA }
+      : unlessReplaced(stored.etag),
+  );
 
   return merged;
 };
@@ -134,7 +146,8 @@ export const archivedTimetableIds = async (
   return ids;
 };
 
-// Archives a raw timetable response; false when it matches the latest.
+// Archives a raw timetable response; false when it matches the latest, which
+// is still written again for its upload time.
 export const archiveTimetable = async (
   bucket: R2Bucket,
   id: string,
@@ -144,11 +157,20 @@ export const archiveTimetable = async (
   const hash = await sha256(stable);
   const latest = await bucket.head(latestKey(id));
 
-  if (latest?.customMetadata?.sha256 === hash) return false;
+  const customMetadata = { sha256: hash };
+
+  if (latest?.customMetadata?.sha256 === hash) {
+    await bucket.put(latestKey(id), stable, {
+      ...unlessReplaced(latest.etag),
+      customMetadata,
+    });
+
+    return false;
+  }
 
   await putOnce(bucket, `timetables/${id}/${hash}.json`, stable);
   await bucket.put(latestKey(id), stable, {
-    customMetadata: { sha256: hash },
+    customMetadata,
     httpMetadata: JSON_METADATA,
   });
 
