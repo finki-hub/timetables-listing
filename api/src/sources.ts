@@ -1,6 +1,7 @@
 import type { ParsedTimetable, TimetableListItem } from '@/types.js';
 
 import {
+  type Archived,
   archivedTimetableIds,
   archiveListing,
   archiveTimetable,
@@ -39,17 +40,18 @@ const logged = async (task: Promise<unknown>): Promise<boolean> => {
 // The archive is a fallback: a failed read counts as nothing archived.
 const archivedListing = async (
   bucket: R2Bucket,
-): Promise<TimetableListItem[]> => {
+): Promise<Archived<TimetableListItem[]> | null> => {
   try {
     return await readListing(bucket);
   } catch (error) {
     console.error('Archive read failed', error);
 
-    return [];
+    return null;
   }
 };
 
 export type ListResult = {
+  fetchedAt: number;
   source: Source;
   timetables: TimetableListItem[];
 };
@@ -58,6 +60,7 @@ export const loadTimetableList = async (
   bucket: R2Bucket,
   defer: Defer,
 ): Promise<ListResult> => {
+  const fetchedAt = Date.now();
   let listed: TimetableListItem[];
   let text: string;
 
@@ -69,52 +72,64 @@ export const loadTimetableList = async (
   } catch (error) {
     const fallback = await archivedListing(bucket);
 
-    if (fallback.length === 0) throw error;
+    if (fallback === null || fallback.value.length === 0) throw error;
 
     console.error('EduPage listing failed, serving the archive', error);
 
-    return { source: 'archive', timetables: fallback };
+    return {
+      fetchedAt: fallback.fetchedAt,
+      source: 'archive',
+      timetables: fallback.value,
+    };
   }
 
   const archived = await archivedListing(bucket);
 
   // An empty listing is an EduPage fault, never the end of the archive.
   if (listed.length === 0) {
-    return archived.length === 0
-      ? { source: 'edupage', timetables: listed }
-      : { source: 'archive', timetables: archived };
+    return archived === null || archived.value.length === 0
+      ? { fetchedAt, source: 'edupage', timetables: listed }
+      : {
+          fetchedAt: archived.fetchedAt,
+          source: 'archive',
+          timetables: archived.value,
+        };
   }
 
   defer(logged(archiveListing(bucket, text, listed)));
 
   return {
+    fetchedAt,
     source: 'edupage',
-    timetables: mergeListings(archived, listed),
+    timetables: mergeListings(archived?.value ?? [], listed),
   };
 };
 
 export type TimetableResult =
   | { error: string; status: 404 | 502 }
-  | { source: Source; timetable: ParsedTimetable };
+  | { fetchedAt: number; source: Source; timetable: ParsedTimetable };
 
 const fromArchive = async (
   bucket: R2Bucket,
   id: string,
-): Promise<null | ParsedTimetable> => {
-  let payload: unknown;
+): Promise<Archived<ParsedTimetable> | null> => {
+  let archived: Archived<unknown> | null;
 
   try {
-    payload = await readTimetable(bucket, id);
+    archived = await readTimetable(bucket, id);
   } catch (error) {
     console.error('Archive read failed', error);
 
     return null;
   }
 
-  if (payload === null) return null;
+  if (archived === null) return null;
 
   try {
-    return parseTimetable(payload, id);
+    return {
+      fetchedAt: archived.fetchedAt,
+      value: parseTimetable(archived.value, id),
+    };
   } catch (error) {
     console.error(`Archived timetable ${id} no longer parses`, error);
 
@@ -122,11 +137,21 @@ const fromArchive = async (
   }
 };
 
+const archivedResult = ({
+  fetchedAt,
+  value,
+}: Archived<ParsedTimetable>): TimetableResult => ({
+  fetchedAt,
+  source: 'archive',
+  timetable: value,
+});
+
 export const loadTimetable = async (
   bucket: R2Bucket,
   id: string,
   defer: Defer,
 ): Promise<TimetableResult> => {
+  const fetchedAt = Date.now();
   let payload: unknown;
   let text: string;
 
@@ -139,7 +164,7 @@ export const loadTimetable = async (
 
     console.error(`EduPage timetable ${id} failed, serving the archive`, error);
 
-    return { source: 'archive', timetable: archived };
+    return archivedResult(archived);
   }
 
   const upstreamError = parseUpstreamError(payload);
@@ -147,7 +172,7 @@ export const loadTimetable = async (
   if (upstreamError !== null) {
     const archived = await fromArchive(bucket, id);
 
-    if (archived !== null) return { source: 'archive', timetable: archived };
+    if (archived !== null) return archivedResult(archived);
 
     const status = upstreamError.toLowerCase().includes('does not exist')
       ? 404
@@ -164,13 +189,13 @@ export const loadTimetable = async (
     const archived = await fromArchive(bucket, id);
 
     return archived === null
-      ? { source: 'edupage', timetable }
-      : { source: 'archive', timetable: archived };
+      ? { fetchedAt, source: 'edupage', timetable }
+      : archivedResult(archived);
   }
 
   defer(logged(archiveTimetable(bucket, id, text)));
 
-  return { source: 'edupage', timetable };
+  return { fetchedAt, source: 'edupage', timetable };
 };
 
 // How many timetables not yet archived one scheduled run fetches; the

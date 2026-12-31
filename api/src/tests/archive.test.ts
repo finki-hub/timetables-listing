@@ -11,7 +11,11 @@ import {
 } from '@/archive.js';
 import { loadTimetable, loadTimetableList, refreshArchive } from '@/sources.js';
 
-type Stored = { customMetadata: Record<string, string>; text: string };
+type Stored = {
+  customMetadata: Record<string, string>;
+  text: string;
+  uploaded: { getTime: () => number };
+};
 
 // The part of R2Bucket the archive uses, kept in memory.
 class MemoryBucket {
@@ -26,6 +30,7 @@ class MemoryBucket {
         : {
             json: () => Promise.resolve(JSON.parse(stored.text) as unknown),
             text: () => Promise.resolve(stored.text),
+            uploaded: stored.uploaded,
           },
     );
   }
@@ -66,9 +71,12 @@ class MemoryBucket {
     text: string,
     options: { customMetadata?: Record<string, string> },
   ) {
+    const now = Date.now();
+
     this.objects.set(key, {
       customMetadata: options.customMetadata ?? {},
       text,
+      uploaded: { getTime: () => now },
     });
 
     return Promise.resolve(null);
@@ -188,6 +196,7 @@ const collect = () => {
 const missing = { r: { error: 'Timetable does not exist' } };
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -219,8 +228,8 @@ describe('Archive', () => {
     expect(
       bucket.keys().filter((key) => key.startsWith('timetables/31/')),
     ).toHaveLength(3);
-    await expect(readTimetable(asBucket(bucket), '31')).resolves.toEqual({
-      a: 2,
+    await expect(readTimetable(asBucket(bucket), '31')).resolves.toMatchObject({
+      value: { a: 2 },
     });
   });
 
@@ -285,6 +294,38 @@ describe('Sources', () => {
     await expect(
       loadTimetable(asBucket(bucket), '7', () => {}),
     ).rejects.toThrow('offline');
+  });
+
+  it('dates an archived copy by when EduPage first gave it', async () => {
+    vi.useFakeTimers({ now: 1_000 });
+
+    const bucket = new MemoryBucket();
+    const load = async () => {
+      const tasks = collect();
+      const loaded = [
+        await loadTimetableList(asBucket(bucket), tasks.defer),
+        await loadTimetable(asBucket(bucket), '31', tasks.defer),
+      ];
+
+      await tasks.settle();
+
+      return loaded.map((result) =>
+        'fetchedAt' in result ? result.fetchedAt : null,
+      );
+    };
+
+    stubEduPage((url) =>
+      respond(
+        url.includes('ttviewer') ? listing(['31', false]) : timetablePayload(),
+      ),
+    );
+    await expect(load()).resolves.toEqual([1_000, 1_000]);
+
+    vi.setSystemTime(2_000);
+    await expect(load()).resolves.toEqual([2_000, 2_000]);
+
+    stubEduPage(() => Promise.reject(new Error('offline')));
+    await expect(load()).resolves.toEqual([1_000, 1_000]);
   });
 
   it('serves the archived copy in place of an empty timetable', async () => {
@@ -372,7 +413,9 @@ describe('Sources', () => {
     const archived = await loadTimetableList(asBucket(bucket), () => {});
 
     expect(archived.source).toBe('archive');
-    await expect(readListing(asBucket(bucket))).resolves.toHaveLength(2);
+    await expect(readListing(asBucket(bucket))).resolves.toMatchObject({
+      value: [{ id: '31' }, { id: '28' }],
+    });
   });
 
   it('refreshes visible timetables and backfills a few hidden ones', async () => {
