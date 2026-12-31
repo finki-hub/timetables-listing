@@ -355,9 +355,9 @@ const useTimetable = ({
       state.isListLoading || state.isTimetableLoading || changingVersion,
     // Only the current timetable still changes.
     outdatedSince:
-      activeTimetable === null || selectedVersion?.hidden
-        ? null
-        : state.outdatedSince,
+      activeTimetable?.id === defaultTimetable(state.timetables)?.id
+        ? state.outdatedSince
+        : null,
     retry,
     selectedEntity,
     selectedVersion,
