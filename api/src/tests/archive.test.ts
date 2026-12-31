@@ -256,6 +256,25 @@ describe('Archive', () => {
   });
 });
 
+describe('EduPage requests', () => {
+  it('asks EduPage again when it does not answer', async () => {
+    let requests = 0;
+
+    stubEduPage(() => {
+      requests += 1;
+
+      return requests === 1
+        ? Promise.reject(new Error('offline'))
+        : respond(timetablePayload());
+    });
+
+    await expect(
+      loadTimetable(asBucket(new MemoryBucket()), '31', () => {}),
+    ).resolves.toMatchObject({ source: 'edupage' });
+    expect(requests).toBe(2);
+  });
+});
+
 describe('Sources', () => {
   it('serves an archived timetable once EduPage drops it', async () => {
     const bucket = new MemoryBucket();

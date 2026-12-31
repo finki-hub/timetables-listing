@@ -9,20 +9,36 @@ export type EduPageResponse = {
   text: string;
 };
 
-// How long EduPage gets to answer before the request fails (and a
+// EduPage ignores some connections and answers the next one, within two
+// seconds, so a failed one is tried again before the request fails (and a
 // timetable is served from the archive instead).
-const EDUPAGE_TIMEOUT_MS = 10_000;
+const EDUPAGE_ATTEMPTS = 2;
+const EDUPAGE_TIMEOUT_MS = 5_000;
+
+const postEduPage = async (
+  url: string,
+  args: unknown[],
+  attempts = EDUPAGE_ATTEMPTS,
+): Promise<Response> => {
+  try {
+    return await fetch(url, {
+      body: JSON.stringify({ __args: args, __gsh: '00000000' }),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+      signal: AbortSignal.timeout(EDUPAGE_TIMEOUT_MS),
+    });
+  } catch (error) {
+    if (attempts <= 1) throw error;
+
+    return postEduPage(url, args, attempts - 1);
+  }
+};
 
 const requestEduPage = async (
   url: string,
   args: unknown[],
 ): Promise<EduPageResponse> => {
-  const response = await fetch(url, {
-    body: JSON.stringify({ __args: args, __gsh: '00000000' }),
-    headers: { 'Content-Type': 'application/json' },
-    method: 'POST',
-    signal: AbortSignal.timeout(EDUPAGE_TIMEOUT_MS),
-  });
+  const response = await postEduPage(url, args);
 
   if (!response.ok) {
     throw new Error(`Upstream request failed with ${String(response.status)}`);
