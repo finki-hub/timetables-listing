@@ -13,6 +13,7 @@ import { loadTimetable, loadTimetableList, refreshArchive } from '@/sources.js';
 
 type Stored = {
   customMetadata: Record<string, string>;
+  etag: string;
   text: string;
   uploaded: { getTime: () => number };
 };
@@ -28,6 +29,7 @@ class MemoryBucket {
       stored === undefined
         ? null
         : {
+            etag: stored.etag,
             json: () => Promise.resolve(JSON.parse(stored.text) as unknown),
             text: () => Promise.resolve(stored.text),
             uploaded: stored.uploaded,
@@ -39,7 +41,9 @@ class MemoryBucket {
     const stored = this.objects.get(key);
 
     return Promise.resolve(
-      stored === undefined ? null : { customMetadata: stored.customMetadata },
+      stored === undefined
+        ? null
+        : { customMetadata: stored.customMetadata, etag: stored.etag },
     );
   }
 
@@ -69,12 +73,23 @@ class MemoryBucket {
   put(
     key: string,
     text: string,
-    options: { customMetadata?: Record<string, string> },
+    options: {
+      customMetadata?: Record<string, string>;
+      onlyIf?: { etagMatches: string };
+    },
   ) {
+    if (
+      options.onlyIf !== undefined &&
+      options.onlyIf.etagMatches !== this.objects.get(key)?.etag
+    ) {
+      return Promise.resolve(null);
+    }
+
     const now = Date.now();
 
     this.objects.set(key, {
       customMetadata: options.customMetadata ?? {},
+      etag: text,
       text,
       uploaded: { getTime: () => now },
     });
@@ -253,6 +268,27 @@ describe('Archive', () => {
     expect(
       bucket.keys().filter((key) => key.startsWith('timetables/28/')),
     ).toHaveLength(2);
+  });
+
+  it('keeps a newer copy written while an unchanged one is archived', async () => {
+    const bucket = new MemoryBucket();
+    const older = JSON.stringify({ r: 1 });
+    const newer = JSON.stringify({ r: 2 });
+
+    await archiveTimetable(asBucket(bucket), '31', older);
+
+    const head = bucket.head.bind(bucket);
+
+    vi.spyOn(bucket, 'head').mockImplementationOnce(async (key) => {
+      const latest = await head(key);
+
+      await archiveTimetable(asBucket(bucket), '31', newer);
+
+      return latest;
+    });
+    await archiveTimetable(asBucket(bucket), '31', older);
+
+    expect(bucket.objects.get('timetables/31/latest.json')?.text).toBe(newer);
   });
 });
 

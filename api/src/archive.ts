@@ -71,16 +71,24 @@ export const mergeListings = (
 
 export const readListing = async (
   bucket: R2Bucket,
-): Promise<Archived<TimetableListItem[]> | null> => {
+): Promise<(Archived<TimetableListItem[]> & { etag: string }) | null> => {
   const object = await bucket.get(LIST_KEY);
 
   return object === null
     ? null
     : {
+        etag: object.etag,
         fetchedAt: object.uploaded.getTime(),
         value: timetableListItemSchema.array().parse(await object.json()),
       };
 };
+
+// An unchanged copy is written again only for its upload time, so never over
+// one that another request wrote meanwhile.
+const unlessReplaced = (etag: string) => ({
+  httpMetadata: JSON_METADATA,
+  onlyIf: { etagMatches: etag },
+});
 
 // Archives a raw listing and returns the merged listing. list.json is written
 // even when nothing changed, for its upload time.
@@ -97,9 +105,15 @@ export const archiveListing = async (
   const archived = stored?.value ?? [];
   const merged = mergeListings(archived, listed);
 
-  await bucket.put(LIST_KEY, JSON.stringify(merged), {
-    httpMetadata: JSON_METADATA,
-  });
+  const isNew = JSON.stringify(merged) !== JSON.stringify(archived);
+
+  await bucket.put(
+    LIST_KEY,
+    JSON.stringify(merged),
+    stored === null || isNew
+      ? { httpMetadata: JSON_METADATA }
+      : unlessReplaced(stored.etag),
+  );
 
   return merged;
 };
@@ -143,16 +157,24 @@ export const archiveTimetable = async (
   const hash = await sha256(stable);
   const latest = await bucket.head(latestKey(id));
 
-  const isNew = latest?.customMetadata?.sha256 !== hash;
+  const customMetadata = { sha256: hash };
 
-  if (isNew) await putOnce(bucket, `timetables/${id}/${hash}.json`, stable);
+  if (latest?.customMetadata?.sha256 === hash) {
+    await bucket.put(latestKey(id), stable, {
+      ...unlessReplaced(latest.etag),
+      customMetadata,
+    });
 
+    return false;
+  }
+
+  await putOnce(bucket, `timetables/${id}/${hash}.json`, stable);
   await bucket.put(latestKey(id), stable, {
-    customMetadata: { sha256: hash },
+    customMetadata,
     httpMetadata: JSON_METADATA,
   });
 
-  return isNew;
+  return true;
 };
 
 // The latest archived raw response of a timetable, or null.
