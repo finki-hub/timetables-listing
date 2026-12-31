@@ -12,9 +12,8 @@ import { timetableListItemSchema } from '@/schemas.js';
 // when each was uploaded. A response is stored without the change counter
 // EduPage sometimes appends ("ce"), so the same timetable is stored once.
 
-// An archived value and when EduPage gave it, in epoch milliseconds. The
-// archive is written only when a response differs, so its upload time is when
-// the value was first seen.
+// An archived value and when EduPage last gave it, in epoch milliseconds: the
+// newest copy is written again on every response, so that is its upload time.
 export type Archived<T> = {
   fetchedAt: number;
   value: T;
@@ -83,7 +82,8 @@ export const readListing = async (
       };
 };
 
-// Archives a raw listing and returns the merged listing.
+// Archives a raw listing and returns the merged listing. list.json is written
+// even when nothing changed, for its upload time.
 export const archiveListing = async (
   bucket: R2Bucket,
   text: string,
@@ -97,11 +97,9 @@ export const archiveListing = async (
   const archived = stored?.value ?? [];
   const merged = mergeListings(archived, listed);
 
-  if (JSON.stringify(merged) !== JSON.stringify(archived)) {
-    await bucket.put(LIST_KEY, JSON.stringify(merged), {
-      httpMetadata: JSON_METADATA,
-    });
-  }
+  await bucket.put(LIST_KEY, JSON.stringify(merged), {
+    httpMetadata: JSON_METADATA,
+  });
 
   return merged;
 };
@@ -134,7 +132,8 @@ export const archivedTimetableIds = async (
   return ids;
 };
 
-// Archives a raw timetable response; false when it matches the latest.
+// Archives a raw timetable response; false when it matches the latest, which
+// is still written again for its upload time.
 export const archiveTimetable = async (
   bucket: R2Bucket,
   id: string,
@@ -144,15 +143,16 @@ export const archiveTimetable = async (
   const hash = await sha256(stable);
   const latest = await bucket.head(latestKey(id));
 
-  if (latest?.customMetadata?.sha256 === hash) return false;
+  const isNew = latest?.customMetadata?.sha256 !== hash;
 
-  await putOnce(bucket, `timetables/${id}/${hash}.json`, stable);
+  if (isNew) await putOnce(bucket, `timetables/${id}/${hash}.json`, stable);
+
   await bucket.put(latestKey(id), stable, {
     customMetadata: { sha256: hash },
     httpMetadata: JSON_METADATA,
   });
 
-  return true;
+  return isNew;
 };
 
 // The latest archived raw response of a timetable, or null.

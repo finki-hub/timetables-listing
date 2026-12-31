@@ -296,7 +296,7 @@ describe('Sources', () => {
     ).rejects.toThrow('offline');
   });
 
-  it('dates an archived copy by when EduPage first gave it', async () => {
+  it('dates an archived copy by when EduPage last gave it', async () => {
     vi.useFakeTimers({ now: 1_000 });
 
     const bucket = new MemoryBucket();
@@ -324,8 +324,9 @@ describe('Sources', () => {
     vi.setSystemTime(2_000);
     await expect(load()).resolves.toEqual([2_000, 2_000]);
 
+    vi.setSystemTime(3_000);
     stubEduPage(() => Promise.reject(new Error('offline')));
-    await expect(load()).resolves.toEqual([1_000, 1_000]);
+    await expect(load()).resolves.toEqual([2_000, 2_000]);
   });
 
   it('serves the archived copy in place of an empty timetable', async () => {

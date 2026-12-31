@@ -46,7 +46,7 @@ const responseHeaders = (
   'Cache-Control': `public, max-age=${String(
     source === 'archive' ? ARCHIVE_CACHE_TTL : TIMETABLE_CACHE_TTL,
   )}`,
-  // Kept by every cache, so a reader can tell an older response from a newer.
+  // Kept by every cache, so a reader can tell how old the data is.
   'X-Timetables-Fetched-At': String(fetchedAt),
   'X-Timetables-Source': source,
 });
@@ -72,6 +72,7 @@ const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
     '*',
     cors({
       allowMethods: ['GET'],
+      exposeHeaders: ['X-Timetables-Fetched-At'],
       origin: '*',
     }),
   )
