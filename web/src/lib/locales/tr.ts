@@ -11,6 +11,8 @@ export const tr = {
     hideLink: 'Bağlantıyı gizle',
     more: 'Diğer seçenekler',
     openCurrent: 'Günceli aç',
+    outdated:
+      'Program son olarak kontrol edildi: {date}. Daha yeni değişiklikler olabilir.',
     print: 'Yazdır',
     share: 'Paylaş',
     shareAll: 'Tüm programı paylaş',

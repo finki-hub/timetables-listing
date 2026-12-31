@@ -27,6 +27,7 @@ type LoadState = {
   error: LoadErrorKind | null;
   isListLoading: boolean;
   isTimetableLoading: boolean;
+  outdatedSince: null | number;
   timetable: null | ParsedTimetable;
   timetables: TimetableListItem[];
 };
@@ -44,6 +45,7 @@ const initialLoadState: LoadState = {
   error: null,
   isListLoading: true,
   isTimetableLoading: false,
+  outdatedSince: null,
   timetable: null,
   timetables: [],
 };
@@ -258,7 +260,7 @@ const useTimetable = ({
         timetable: null,
       }));
       try {
-        const loadedTimetable = await fetchTimetable(
+        const loaded = await fetchTimetable(
           selectedVersionId,
           controller.signal,
         );
@@ -267,7 +269,7 @@ const useTimetable = ({
             ...current,
             error: null,
             isTimetableLoading: false,
-            timetable: loadedTimetable,
+            ...loaded,
           }));
         }
       } catch (error) {
@@ -351,6 +353,11 @@ const useTimetable = ({
     isListLoading: state.isListLoading,
     isLoading:
       state.isListLoading || state.isTimetableLoading || changingVersion,
+    // Only the current timetable still changes.
+    outdatedSince:
+      activeTimetable === null || selectedVersion?.hidden
+        ? null
+        : state.outdatedSince,
     retry,
     selectedEntity,
     selectedVersion,
