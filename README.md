@@ -19,6 +19,9 @@ them:
   (each distinct one is also kept as `timetables/<id>/<sha256>.json`). When
   EduPage fails or no longer has a timetable, `/timetables/:id` serves it
   from there with `X-Timetables-Source: archive`.
+- `X-Timetables-Fetched-At` says when EduPage gave a response, in epoch
+  milliseconds (an archived one: when it first did). Caches can serve an older
+  response after a newer one; this tells them apart.
 - An hourly cron refreshes the visible timetables and archives up to two
   timetables not archived yet, so the whole history is archived without
   anyone requesting it.

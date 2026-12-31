@@ -12,6 +12,14 @@ import { timetableListItemSchema } from '@/schemas.js';
 // when each was uploaded. A response is stored without the change counter
 // EduPage sometimes appends ("ce"), so the same timetable is stored once.
 
+// An archived value and when EduPage gave it, in epoch milliseconds. The
+// archive is written only when a response differs, so its upload time is when
+// the value was first seen.
+export type Archived<T> = {
+  fetchedAt: number;
+  value: T;
+};
+
 const LIST_KEY = 'list.json';
 const JSON_METADATA = { contentType: 'application/json' };
 
@@ -64,12 +72,15 @@ export const mergeListings = (
 
 export const readListing = async (
   bucket: R2Bucket,
-): Promise<TimetableListItem[]> => {
+): Promise<Archived<TimetableListItem[]> | null> => {
   const object = await bucket.get(LIST_KEY);
 
   return object === null
-    ? []
-    : timetableListItemSchema.array().parse(await object.json());
+    ? null
+    : {
+        fetchedAt: object.uploaded.getTime(),
+        value: timetableListItemSchema.array().parse(await object.json()),
+      };
 };
 
 // Archives a raw listing and returns the merged listing.
@@ -82,7 +93,8 @@ export const archiveListing = async (
 
   await putOnce(bucket, `list/${await sha256(stable)}.json`, stable);
 
-  const archived = await readListing(bucket);
+  const stored = await readListing(bucket);
+  const archived = stored?.value ?? [];
   const merged = mergeListings(archived, listed);
 
   if (JSON.stringify(merged) !== JSON.stringify(archived)) {
@@ -147,8 +159,10 @@ export const archiveTimetable = async (
 export const readTimetable = async (
   bucket: R2Bucket,
   id: string,
-): Promise<unknown> => {
+): Promise<Archived<unknown> | null> => {
   const object = await bucket.get(latestKey(id));
 
-  return object === null ? null : object.json();
+  return object === null
+    ? null
+    : { fetchedAt: object.uploaded.getTime(), value: await object.json() };
 };

@@ -238,6 +238,7 @@ describe('Worker analytics', () => {
 
   it('reports the endpoint of completed requests, also of a missing timetable', async () => {
     vi.mocked(loadTimetableList).mockResolvedValueOnce({
+      fetchedAt: 0,
       source: 'edupage',
       timetables: [],
     });
@@ -268,6 +269,7 @@ describe('Worker analytics', () => {
     // Four requests each load the listing once.
     for (let index = 0; index < 4; index++) {
       vi.mocked(loadTimetableList).mockResolvedValueOnce({
+        fetchedAt: 0,
         source: 'edupage',
         timetables: [],
       });

@@ -39,10 +39,15 @@ const TIMETABLE_CACHE_TTL = 3_600; // 1 hour
 // An archived response is cached briefly, so EduPage is tried again soon.
 const ARCHIVE_CACHE_TTL = 300; // 5 minutes
 
-const responseHeaders = (source: Source): Record<string, string> => ({
+const responseHeaders = (
+  source: Source,
+  fetchedAt: number,
+): Record<string, string> => ({
   'Cache-Control': `public, max-age=${String(
     source === 'archive' ? ARCHIVE_CACHE_TTL : TIMETABLE_CACHE_TTL,
   )}`,
+  // Kept by every cache, so a reader can tell an older response from a newer.
+  'X-Timetables-Fetched-At': String(fetchedAt),
   'X-Timetables-Source': source,
 });
 
@@ -127,7 +132,7 @@ const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
       return new Response(cachedResponse.body, cachedResponse);
     }
 
-    const { source, timetables } = await loadTimetableList(
+    const { fetchedAt, source, timetables } = await loadTimetableList(
       c.env.ARCHIVE,
       (task) => {
         c.executionCtx.waitUntil(task);
@@ -147,7 +152,7 @@ const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
     }
 
     const response = Response.json(timetables, {
-      headers: responseHeaders(source),
+      headers: responseHeaders(source, fetchedAt),
     });
 
     c.executionCtx.waitUntil(cache.put(cacheKey, response.clone()));
@@ -177,7 +182,7 @@ const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
         return c.json({ error: result.error }, result.status);
       }
 
-      const { source, timetable } = result;
+      const { fetchedAt, source, timetable } = result;
 
       c.set('cacheHit', false);
       c.set('resultCount', timetable.cards.length);
@@ -192,7 +197,7 @@ const app = new Hono<{ Bindings: Env; Variables: AnalyticsVariables }>()
       }
 
       const response = Response.json(timetable, {
-        headers: responseHeaders(source),
+        headers: responseHeaders(source, fetchedAt),
       });
 
       c.executionCtx.waitUntil(cache.put(cacheKey, response.clone()));
